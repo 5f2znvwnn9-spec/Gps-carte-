@@ -81,6 +81,7 @@ td.n{text-align:right}
   <div class="row"><button id="cAdd" class="on">Ajouter le point touché</button><span id="cPx" class="mute">aucun point touché</span></div>
   <table><thead><tr><th>Repère</th><th>Lat / Long</th><th class="n">Écart</th><th></th></tr></thead><tbody id="cTab"></tbody></table>
   <p id="cQual" class="mute"></p>
+  <div class="row"><select id="cPre" style="flex:1"><option value="">Appliquer un calage enregistré…</option></select></div>
   <div class="row"><button id="cExp">Copier le calage (JSON)</button><button id="cImp">Coller un calage</button></div>
   <textarea id="cJson" style="display:none;width:100%;height:110px;font:12px monospace;background:#0b1014;color:var(--ink);border:1px solid var(--line);border-radius:8px"></textarea>
 </div>
@@ -104,7 +105,7 @@ let zoom=1, tx=0, ty=0, follow=false;
 
 /* ---------- stockage IndexedDB ---------- */
 /* Calages prédéfinis : appliqués si l'image importée a exactement ces dimensions (mêmes captures). */
-const PRESETS=[{"name": "LFPO Orly \u00b7 MRC", "w": 2419, "h": 1647, "points": [{"label": "ROU", "px": 503.1, "py": 302.2, "lat": 49.465, "lon": 1.28}, {"label": "REM", "px": 2056.5, "py": 445.6, "lat": 49.31166666666667, "lon": 4.045}, {"label": "LGL", "px": 61.8, "py": 870.7, "lat": 48.79, "lon": 0.53}, {"label": "MLN", "px": 1359.2, "py": 1185.1, "lat": 48.455, "lon": 2.8133333333333335}, {"label": "CTL", "px": 1795.0, "py": 598.5, "lat": 49.138333333333335, "lon": 3.578333333333333}, {"label": "Grille N49 E002", "px": 900.9, "py": 712.1, "lat": 49, "lon": 2}, {"label": "Grille N49 E003", "px": 1467.3, "py": 717.5, "lat": 49, "lon": 3}, {"label": "Grille N48 E002", "px": 887.5, "py": 1574.2, "lat": 48, "lon": 2}, {"label": "Grille N48 E001", "px": 309.6, "py": 1561.3, "lat": 48, "lon": 1}]}, {"name": "GMME Rabat \u00b7 AFC 04 SEP 2025", "w": 1730, "h": 1646, "points": [{"label": "TOLSI", "px": 431.4, "py": 97.7, "lat": 34.6, "lon": -7.015}, {"label": "TUSOR", "px": 1354.6, "py": 298.8, "lat": 34.49666666666667, "lon": -6.331666666666667}, {"label": "ESALA", "px": 181.2, "py": 1010.4, "lat": 34.04, "lon": -7.173333333333334}, {"label": "VARAS", "px": 1308.4, "py": 1073.2, "lat": 34.025, "lon": -6.348333333333334}]}];
+const PRESETS=[{"name": "LFPO Orly · MRC", "w": 2419, "h": 1647, "points": [{"label": "ROU", "px": 503.1, "py": 302.2, "lat": 49.465, "lon": 1.28}, {"label": "REM", "px": 2056.5, "py": 445.6, "lat": 49.31166666666667, "lon": 4.045}, {"label": "LGL", "px": 61.8, "py": 870.7, "lat": 48.79, "lon": 0.53}, {"label": "MLN", "px": 1359.2, "py": 1185.1, "lat": 48.455, "lon": 2.8133333333333335}, {"label": "CTL", "px": 1795.0, "py": 598.5, "lat": 49.138333333333335, "lon": 3.578333333333333}, {"label": "Grille N49 E002", "px": 900.9, "py": 712.1, "lat": 49, "lon": 2}, {"label": "Grille N49 E003", "px": 1467.3, "py": 717.5, "lat": 49, "lon": 3}, {"label": "Grille N48 E002", "px": 887.5, "py": 1574.2, "lat": 48, "lon": 2}, {"label": "Grille N48 E001", "px": 309.6, "py": 1561.3, "lat": 48, "lon": 1}]}, {"name": "LFMN Nice · MRC", "w": 2423, "h": 1652, "points": [{"label": "Grille N44 E006", "px": 255, "py": 348, "lat": 44, "lon": 6}, {"label": "Grille N44 E008", "px": 1617, "py": 305, "lat": 44, "lon": 8}, {"label": "Grille N44 E009", "px": 2297, "py": 270, "lat": 44, "lon": 9}, {"label": "Grille N43 E006", "px": 274, "py": 1292, "lat": 43, "lon": 6}, {"label": "Grille N43 E007", "px": 967, "py": 1274, "lat": 43, "lon": 7}, {"label": "Grille N43 E008", "px": 1659, "py": 1248, "lat": 43, "lon": 8}, {"label": "Grille N43 E009", "px": 2350, "py": 1212, "lat": 43, "lon": 9}]}, {"name": "GMME Rabat · AFC 04 SEP 2025", "w": 1730, "h": 1646, "points": [{"label": "TOLSI", "px": 431.4, "py": 97.7, "lat": 34.6, "lon": -7.015}, {"label": "TUSOR", "px": 1354.6, "py": 298.8, "lat": 34.49666666666667, "lon": -6.331666666666667}, {"label": "ESALA", "px": 181.2, "py": 1010.4, "lat": 34.04, "lon": -7.173333333333334}, {"label": "VARAS", "px": 1308.4, "py": 1073.2, "lat": 34.025, "lon": -6.348333333333334}]}];
 let db=null;
 function openDb(){return new Promise(r=>{try{const q=indexedDB.open('gpscarte',1);q.onupgradeneeded=()=>q.result.createObjectStore('charts',{keyPath:'id'});q.onsuccess=()=>{db=q.result;r()};q.onerror=()=>r()}catch(e){r()}})}
 function dbAll(){return new Promise(r=>{if(!db)return r([]);const q=db.transaction('charts').objectStore('charts').getAll();q.onsuccess=()=>r(q.result||[]);q.onerror=()=>r([])})}
@@ -224,7 +225,7 @@ $('list').addEventListener('click',e=>{const o=e.target.dataset.o,d=e.target.dat
   else if(d){e.target.textContent='Confirmer'}});
 $('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);const im=new Image();im.onload=()=>{
   const c={id:'c'+Date.now(),name:f.name.replace(/\.[^.]+$/,''),blob:f,w:im.naturalWidth,h:im.naturalHeight,pts:[],created:Date.now()};URL.revokeObjectURL(u);
-  const pz=PRESETS.find(p=>Math.abs(p.w-c.w)<=2&&Math.abs(p.h-c.h)<=2);if(pz){c.name=pz.name;c.pts=pz.points.map(p=>({...p}));c.preset=true}
+  const pm=PRESETS.filter(p=>Math.abs(p.w-c.w)<=2&&Math.abs(p.h-c.h)<=2);if(pm.length===1){const pz=pm[0];c.name=pz.name;c.pts=pz.points.map(p=>({...p}));c.preset=true}
   charts.unshift(c);dbPut(c);setChart(c);show('sCal');setMode('cal');if(c.preset)$('cQual').insertAdjacentHTML('afterbegin','<b class="ok">Calage prédéfini appliqué.</b> Vérifie que chaque croix verte tombe sur son repère. ')};im.src=u;e.target.value=''});
 $('bRen').onclick=()=>{if(!cur)return;cur.name=$('name').value.trim()||cur.name;save();setChart(cur)};
 
@@ -239,6 +240,10 @@ function renderCal(){const pts=cur?cur.pts||[]:[];
     q.innerHTML=pts.length===2?`<span class="warn">2 points : calage sans contrôle d'erreur. Ajoute un 3e point.</span> ${sc}`:
     `Écart max ${mx.toFixed(2)} NM · ${sc}. `+(mx>0.3?'<span class="bad">Un point est sans doute mal touché ou mal saisi.</span>':'<span class="ok">Calage cohérent.</span>')}
   draw()}
+$('cPre').innerHTML+=PRESETS.map((p,i)=>`<option value="${i}"></option>`).join('');[...$('cPre').options].slice(1).forEach((o,i)=>o.textContent=`${PRESETS[i].name} (${PRESETS[i].w}×${PRESETS[i].h})`);
+$('cPre').onchange=e=>{const p=PRESETS[+e.target.value];e.target.value='';if(!p||!cur)return;const sx=cur.w/p.w,sy=cur.h/p.h;
+  cur.pts=p.points.map(q=>({...q,px:q.px*sx,py:q.py*sy}));if(cur.name===''||/^IMG_|^image/i.test(cur.name))cur.name=p.name;T=build(cur.pts);save();setChart(cur);
+  $('cQual').insertAdjacentHTML('afterbegin',(Math.abs(sx-1)>0.002||Math.abs(sy-1)>0.002?'<b class="warn">Taille différente de la capture d\'origine : vérifie chaque croix verte.</b> ':'<b class="ok">Calage appliqué.</b> Vérifie les croix vertes. '))};
 $('cTab').addEventListener('click',e=>{const i=e.target.dataset.x;if(i==null)return;cur.pts.splice(+i,1);T=build(cur.pts);save();renderCal()});
 $('cAdd').onclick=()=>{if(!cur)return;const la=parseCoord($('cLat').value,true),lo=parseCoord($('cLon').value,false);
   if(!tapPx){$('cPx').innerHTML='<span class="bad">touche d\'abord le repère sur la carte</span>';return}
