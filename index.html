@@ -45,7 +45,7 @@ td.n{text-align:right}
 </style>
 </head>
 <body>
-<div id="ban">USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER AVEC CET OUTIL</div>
+<div id="ban">USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER AVEC CET OUTIL</div><div id="ver" style="text-align:center;font-size:11px;opacity:.7;padding:2px">version 08/12/2026 v2 · 15 cartes</div>
 <div id="bar">
   <span id="title">Aucune carte</span>
   <button id="bCharts">Cartes</button>
@@ -337,7 +337,11 @@ addEventListener('resize',()=>cur&&fit());
   (Array.isArray(demo)?demo:[]).forEach((m,i)=>{if(m&&m.src)charts.push({id:'demo'+i,demo:true,name:m.name,src:m.src,w:m.w,h:m.h,pts:m.points,created:-i})});
   let last=null;try{last=localStorage.getItem('gpscarte.last')}catch(e){}
   setChart(charts.find(c=>c.id===last)||charts[0]||null); hud();
-  if('serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
+  if('serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+    let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl){rl=true;location.reload()}})}catch(e){}}
+  /* mise à jour : si une version plus récente est en ligne, recharger une fois */
+  if(location.protocol==='https:')fetch('index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(s=>{const m=s.match(/id="ver"[^>]*>([^<]*)</),cur=$('ver').textContent;
+    if(m&&m[1]!==cur&&sessionStorage.getItem('rl')!==m[1]){sessionStorage.setItem('rl',m[1]);location.reload()}}).catch(()=>{});
 })();
 }
 </script>
