@@ -57,7 +57,7 @@ td.n{text-align:right}
 </style>
 </head>
 <body>
-<div id="ban">USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER AVEC CET OUTIL</div><div id="ver" style="text-align:center;font-size:11px;opacity:.7;padding:2px">version 09/12/2026 v6.3 · MRC · 16 cartes</div>
+<div id="ban">USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER AVEC CET OUTIL</div><div id="ver" style="text-align:center;font-size:11px;opacity:.7;padding:2px">version 09/12/2026 v6.4 · MRC · 16 cartes</div>
 <div id="bar">
   <span id="title">Aucune carte</span>
   <button id="bCharts">Cartes</button>
@@ -223,8 +223,7 @@ function draw(){
         head=[[x2,y2],[b[0]+nx*ah*0.55,b[1]+ny*ah*0.55],[b[0]-nx*ah*0.55,b[1]-ny*ah*0.55]].map(q=>q[0].toFixed(2)+','+q[1].toFixed(2)).join(' ');
       h+=seg(nose,b,'#000',9*k)+svg('polygon',{points:head,fill:'#000',stroke:'#000','stroke-width':5*k,'stroke-linejoin':'round'});
       h+=seg(nose,b,'#00e040',4.5*k)+svg('polygon',{points:head,fill:'#00e040',stroke:'#00e040','stroke-width':1*k,'stroke-linejoin':'round'})}
-    [[nose,tail],[wl,wr],[tl,tr]].forEach(([a,b])=>h+=seg(a,b,'#000',11*k));
-    [[nose,tail],[wl,wr],[tl,tr]].forEach(([a,b])=>h+=seg(a,b,yel,5.5*k));
+    [[nose,tail],[wl,wr],[tl,tr]].forEach(([a,b])=>h+=seg(a,b,yel,6*k));
     if(fix.alt!=null){const fs=17*k,t=Math.round(fix.alt*3.28084).toLocaleString('fr-FR')+' ft',w=t.length*fs*0.6+12*k,hh=fs*1.45,cc=P(-.64,0),ox=cc[0]-ux*(hh/2+w/2*Math.abs(ux)+6*k),oy=cc[1]-uy*(hh/2+w/2*Math.abs(ux)+6*k),bx=ox-w/2,by=oy-hh/2;
       h+=`<rect x="${bx}" y="${by}" width="${w}" height="${hh}" rx="${4*k}" fill="rgba(0,0,0,.85)" stroke="${yel}" stroke-width="${1.5*k}"/>`;
       h+=`<text x="${x}" y="${by+hh/2}" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="700" fill="#fff" font-family="-apple-system,system-ui,sans-serif">${t}</text>`}
