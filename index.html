@@ -41,7 +41,7 @@ table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:ta
 td,th{padding:4px;border-bottom:1px solid var(--line);text-align:left}
 td.n{text-align:right}
 .bad{color:var(--bad)}.ok{color:var(--ok)}.warn{color:var(--warn)}
-@keyframes fl{0%,100%{fill-opacity:.9}50%{fill-opacity:.15}}.flash{animation:fl .7s infinite}
+@keyframes fl{0%,100%{fill-opacity:.62}50%{fill-opacity:.12}}.flash{animation:fl 1.1s ease-in-out infinite}.flash2{animation:fl 1.1s ease-in-out infinite;animation-delay:-.55s;opacity:.75}
 #zc{position:absolute;left:0;top:0;pointer-events:none}
 @media (max-width:640px){button,select{padding:0 9px;font-size:14px}#title{max-width:28vw}
   #hud{min-width:0;padding:5px 8px;gap:0 8px;font-size:12px}#hud b{font-size:14px}#hud span{font-size:10px}}
@@ -51,14 +51,14 @@ td.n{text-align:right}
 </style>
 </head>
 <body>
-<div id="ban">USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER AVEC CET OUTIL</div><div id="ver" style="text-align:center;font-size:11px;opacity:.7;padding:2px">version 09/12/2026 v4 · MRC · 15 cartes</div>
+<div id="ban">USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER AVEC CET OUTIL</div><div id="ver" style="text-align:center;font-size:11px;opacity:.7;padding:2px">version 09/12/2026 v5 · MRC · 15 cartes</div>
 <div id="bar">
   <span id="title">Aucune carte</span>
   <button id="bCharts">Cartes</button>
   <button id="bCal">Calage</button>
   <button id="bGps">GPS</button>
   <button id="bSim">Simulation</button>
-  <button id="bVec">Vecteur 2′</button>
+  <button id="bVec">Vecteur 1′</button>
   <button id="bMe">⊙ Centrer</button>
 </div>
 <div id="view"><div id="stage"><img id="img" alt=""><canvas id="zc" width="1" height="1"></canvas><svg id="ov"></svg></div></div>
@@ -116,7 +116,7 @@ const NM_DEG=60, M_NM=1852;
 let charts=[], cur=null, T=null, mode='view', tapPx=null;
 let fix=null, watchId=null, simOn=false, simTimer=null, lastFixes=[];
 let zoom=1, tx=0, ty=0, follow=false;
-const VEC=[1,2,5,10]; let vecI=0; try{const v=localStorage.getItem('mrc.vecmin');if(v!==null&&+v>=0&&+v<VEC.length)vecI=+v}catch(e){}
+const VEC=[0.5,1,2,5]; let vecI=1; try{const v=localStorage.getItem('mrc.vec5');if(v!==null&&+v>=0&&+v<VEC.length)vecI=+v}catch(e){}
 
 /* ---------- stockage IndexedDB ---------- */
 /* Calages prédéfinis : appliqués si l'image importée a exactement ces dimensions (mêmes captures). */
@@ -189,43 +189,36 @@ function draw(){
       h+=svg('line',{x1:p.px,y1:p.py-22*k,x2:p.px,y2:p.py+22*k,stroke:col,'stroke-width':2*k});});
     if(tapPx)h+=svg('circle',{cx:tapPx[0],cy:tapPx[1],r:10*k,fill:'none',stroke:'#ff00c8','stroke-width':3*k})+svg('circle',{cx:tapPx[0],cy:tapPx[1],r:2*k,fill:'#ff00c8'});
   }
-  {const zs=cur.zones||[],act=activeZone();paintZone(mode.startsWith('zone')&&zp?zp:act);
+  {const zs=cur.zones||[],act=activeZone();paintZone(mode.startsWith('zone')&&zp?zp:null);
     if(mode!=='view')zs.forEach(z=>{const b=z.box;h+=`<rect x="${b[0]}" y="${b[1]}" width="${b[2]-b[0]}" height="${b[3]-b[1]}" fill="none" stroke="#e6b800" stroke-width="${3*k}"/>`});
     if(zp&&zp.box){const b=zp.box;h+=`<rect x="${b[0]}" y="${b[1]}" width="${b[2]-b[0]}" height="${b[3]-b[1]}" fill="#ffe600" fill-opacity=".6" stroke="#000" stroke-width="${3*k}"/>`}
     const nxt=nextZone();
-    if(nxt){const b=nxt.box,m=4;h+=`<rect class="flash" style="animation-delay:-.35s" x="${b[0]-m}" y="${b[1]-m}" width="${b[2]-b[0]+2*m}" height="${b[3]-b[1]+2*m}" rx="4" fill="#ffe600" stroke="#ff8c00" stroke-width="${Math.max(4*k,3)}" stroke-dasharray="${10*k} ${6*k}"/>`;
-      if(nxt.alt)h+=`<text x="${(b[0]+b[2])/2}" y="${(b[1]+b[3])/2}" text-anchor="middle" dominant-baseline="central" font-size="${Math.min((b[3]-b[1])*0.7,(b[2]-b[0])/String(nxt.alt).length*1.5)}" font-weight="800" font-style="italic" fill="#000" font-family="-apple-system,system-ui,sans-serif">${nxt.alt}</text>`}
-    if(act){const b=act.box,m=4;h+=`<rect class="flash" x="${b[0]-m}" y="${b[1]-m}" width="${b[2]-b[0]+2*m}" height="${b[3]-b[1]+2*m}" rx="4" fill="#ffe600" stroke="#ff0000" stroke-width="${Math.max(3*k,3)}"/>`;
-      if(act.alt)h+=`<text x="${(b[0]+b[2])/2}" y="${(b[1]+b[3])/2}" text-anchor="middle" dominant-baseline="central" font-size="${Math.min((b[3]-b[1])*0.7,(b[2]-b[0])/String(act.alt).length*1.5)}" font-weight="800" font-style="italic" fill="#000" font-family="-apple-system,system-ui,sans-serif">${act.alt}</text>`}}
+    if(nxt&&nxt.box){const b=nxt.box,m=5;h+=`<rect class="flash2" x="${b[0]-m}" y="${b[1]-m}" width="${b[2]-b[0]+2*m}" height="${b[3]-b[1]+2*m}" rx="4" fill="#eaff00" stroke="#9acd00" stroke-width="${Math.max(3*k,2)}" stroke-dasharray="${8*k} ${5*k}"/>`}
+    if(act&&act.box){const b=act.box,m=5;h+=`<rect class="flash" x="${b[0]-m}" y="${b[1]-m}" width="${b[2]-b[0]+2*m}" height="${b[3]-b[1]+2*m}" rx="4" fill="#eaff00" stroke="#d4ff00" stroke-width="${Math.max(4*k,3)}"/>`}}
   $('edge').style.display='none';
   if(T&&fix){
     const [x,y]=T.fwd(fix.lat,fix.lon), stale=(Date.now()-fix.t)>10000;
     const accPx=Math.max(fix.acc/M_NM*T.pxPerNM,0);
     if(accPx>2)h+=svg('circle',{cx:x,cy:y,r:accPx,fill:'rgba(0,170,255,.18)',stroke:'#0090ff','stroke-width':1.5*k,'stroke-dasharray':`${6*k} ${4*k}`});
-    /* avion : triangle rouge orienté sur la route, vecteur au bout + étiquette route / alt / GS */
+    /* avion : symbole Airbus jaune (type ND) orienté sur la route, flèche verte = position dans N minutes, altitude dessous */
     let ux=0,uy=-1,x2=null,y2=null;
     {const [xn,yn]=T.fwd(fix.lat+0.05,fix.lon),L=Math.hypot(xn-x,yn-y)||1;ux=(xn-x)/L;uy=(yn-y)/L}
     const hasTrk=fix.trk!=null&&fix.gs>30, vmin=VEC[vecI];
-    if(hasTrk){const dNM=fix.gs*vmin/60,r=fix.trk*Math.PI/180,cl=Math.cos(fix.lat*Math.PI/180);
-      [x2,y2]=T.fwd(fix.lat+dNM*Math.cos(r)/60,fix.lon+dNM*Math.sin(r)/(60*cl));const L=Math.hypot(x2-x,y2-y)||1;ux=(x2-x)/L;uy=(y2-y)/L}
-    const S=(innerWidth<640?19:23)*k,nx=-uy,ny=ux,tip=[x+ux*S*1.6,y+uy*S*1.6],
-      bl=[x-ux*S*0.8+nx*S*0.75,y-uy*S*0.8+ny*S*0.75],br=[x-ux*S*0.8-nx*S*0.75,y-uy*S*0.8-ny*S*0.75],
-      pts=[tip,bl,br].map(q=>q[0].toFixed(2)+','+q[1].toFixed(2)).join(' ');
-    const red=simOn?'#a020f0':'#ff0000';
-    if(hasTrk&&Math.hypot(x2-tip[0],y2-tip[1])>2*k){
-      h+=svg('line',{x1:tip[0],y1:tip[1],x2,y2,stroke:'#fff','stroke-width':9*k,'stroke-linecap':'round'})+svg('line',{x1:tip[0],y1:tip[1],x2,y2,stroke:red,'stroke-width':4.5*k,'stroke-linecap':'round'});
-      for(let m=1;m<vmin;m++){const f=m/vmin,qx=x+(x2-x)*f,qy=y+(y2-y)*f;if(Math.hypot(qx-x,qy-y)>S*1.3)h+=svg('circle',{cx:qx,cy:qy,r:4.5*k,fill:'#fff',stroke:red,'stroke-width':2.5*k})}
-      h+=svg('circle',{cx:x2,cy:y2,r:6*k,fill:red,stroke:'#fff','stroke-width':2.5*k})}
-    h+=svg('polygon',{points:pts,fill:'none',stroke:'#000','stroke-width':8*k,'stroke-linejoin':'round'});
-    h+=svg('polygon',{points:pts,fill:stale?'#fff':red,stroke:stale?red:'#fff','stroke-width':3*k,'stroke-linejoin':'round','stroke-dasharray':stale?`${5*k} ${4*k}`:'none'});
-    {const fs=16*k,ex=x,ey=y,
-      l1=hasTrk?'RTE '+String(Math.round(fix.trk)%360).padStart(3,'0')+'°  '+Math.round(fix.gs)+' kt':'RTE ---',
-      l2=fix.alt!=null?'ALT '+Math.round(fix.alt*3.28084).toLocaleString('fr-FR')+' ft'+(fix.vs!=null&&Math.abs(fix.vs)>=200?(fix.vs>0?' ↑':' ↓')+Math.round(Math.abs(fix.vs)/100)*100:''):'ALT ---',
-      w=Math.max(l1.length,l2.length)*fs*0.6+12*k,hh=fs*2.5,
-      ax=ex+(nx-ux*0.5)*34*k,ay=ey+(ny-uy*0.5)*34*k,dx=nx-ux*0.5,dy=ny-uy*0.5,bx=dx>=0.25?ax:dx<=-0.25?ax-w:ax-w/2,by=dy>=0.25?ay:dy<=-0.25?ay-hh:ay-hh/2;
-      h+=`<rect x="${bx}" y="${by}" width="${w}" height="${hh}" rx="${5*k}" fill="rgba(0,0,0,.82)" stroke="${red}" stroke-width="${2*k}"/>`;
-      h+=`<text x="${bx+6*k}" y="${by+fs*1.05}" font-size="${fs}" font-weight="700" fill="#fff" font-family="-apple-system,system-ui,sans-serif">${l1}</text>`;
-      h+=`<text x="${bx+6*k}" y="${by+fs*2.15}" font-size="${fs}" font-weight="700" fill="#ffd400" font-family="-apple-system,system-ui,sans-serif">${l2}</text>`}
+    if(hasTrk){const a=aheadXY();x2=a[0];y2=a[1];const L=Math.hypot(x2-x,y2-y)||1;ux=(x2-x)/L;uy=(y2-y)/L}
+    const Ls=(innerWidth<640?46:58)*k,nx=-uy,ny=ux,P=(f,r)=>[x+ux*f*Ls+nx*r*Ls,y+uy*f*Ls+ny*r*Ls],
+      nose=P(.36,0),tail=P(-.64,0),wl=P(0,-.5),wr=P(0,.5),tl=P(-.45,-.2),tr=P(-.45,.2),
+      seg=(a,b,c,w)=>svg('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:c,'stroke-width':w,'stroke-linecap':'round'});
+    const yel=stale?'#ff5a3c':'#ffe600';
+    if(hasTrk&&Math.hypot(x2-nose[0],y2-nose[1])>4*k){
+      const L=Math.hypot(x2-nose[0],y2-nose[1]),ah=Math.min(16*k,L*0.5),b=[x2-ux*ah,y2-uy*ah],
+        head=[[x2,y2],[b[0]+nx*ah*0.55,b[1]+ny*ah*0.55],[b[0]-nx*ah*0.55,b[1]-ny*ah*0.55]].map(q=>q[0].toFixed(2)+','+q[1].toFixed(2)).join(' ');
+      h+=seg(nose,b,'#000',9*k)+svg('polygon',{points:head,fill:'#000',stroke:'#000','stroke-width':5*k,'stroke-linejoin':'round'});
+      h+=seg(nose,b,'#00e040',4.5*k)+svg('polygon',{points:head,fill:'#00e040',stroke:'#00e040','stroke-width':1*k,'stroke-linejoin':'round'})}
+    [[nose,tail],[wl,wr],[tl,tr]].forEach(([a,b])=>h+=seg(a,b,'#000',11*k));
+    [[nose,tail],[wl,wr],[tl,tr]].forEach(([a,b])=>h+=seg(a,b,yel,5.5*k));
+    if(fix.alt!=null){const fs=17*k,t=Math.round(fix.alt*3.28084).toLocaleString('fr-FR')+' ft',w=t.length*fs*0.6+12*k,hh=fs*1.45,cc=P(-.64,0),ox=cc[0]-ux*(hh/2+w/2*Math.abs(ux)+6*k),oy=cc[1]-uy*(hh/2+w/2*Math.abs(ux)+6*k),bx=ox-w/2,by=oy-hh/2;
+      h+=`<rect x="${bx}" y="${by}" width="${w}" height="${hh}" rx="${4*k}" fill="rgba(0,0,0,.85)" stroke="${yel}" stroke-width="${1.5*k}"/>`;
+      h+=`<text x="${x}" y="${by+hh/2}" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="700" fill="#fff" font-family="-apple-system,system-ui,sans-serif">${t}</text>`}
     // hors écran ?
     const sx=x*zoom+tx, sy=y*zoom+ty, W=innerWidth, H=innerHeight;
     const out=x<0||y<0||x>cur.w||y>cur.h, off=sx<0||sy<TOP()||sx>W||sy>H;
@@ -337,17 +330,39 @@ function fill(W,H,blk,sx,sy,limit){const m=new Uint8Array(W*H);if(blk[sy*W+sx])r
   return{m,n}}
 function nearFree(W,H,wall,x,y){x=Math.round(x);y=Math.round(y);for(let r=0;r<12;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<W&&Y<H&&!wall[Y*W+X])return[X,Y]}return null}
 function zoneTap(x,y){const P=getPix(),{W,H,wall}=P,q=nearFree(W,H,wall,x,y);if(!q){zMsg('<span class="bad">Touche un peu à côté d\'un trait.</span>');return}
-  if(mode==='zone1'){const f=fill(W,H,wall,q[0],q[1],W*H*0.6);if(!f){zMsg('<span class="bad">Ce secteur n\'est pas fermé (il déborde sur toute la carte). Essaie plus loin des bords ou des textes.</span>');return}
-    // trous (textes, encadré) : tout ce qui n'est pas atteint depuis le bord est intégré
-    const out=new Uint8Array(W*H),blk=f.m;for(let X=0;X<W;X++)for(const Y of[0,H-1])if(!blk[Y*W+X]&&!out[Y*W+X]){const g=fill(W,H,blk,X,Y,1e12);if(g)for(let i=0;i<W*H;i++)if(g.m[i])out[i]=1}
-    for(let Y=0;Y<H;Y++)for(const X of[0,W-1])if(!blk[Y*W+X]&&!out[Y*W+X]){const g=fill(W,H,blk,X,Y,1e12);if(g)for(let i=0;i<W*H;i++)if(g.m[i])out[i]=1}
-    const inz=new Uint8Array(W*H);for(let i=0;i<W*H;i++)inz[i]=out[i]?0:1;const zm=dil(W,H,inz,ZR);
-    const spans=[];for(let Y=0;Y<H;Y++){let a=-1;for(let X=0;X<=W;X++){const v=X<W&&zm[Y*W+X];if(v&&a<0)a=X;if(!v&&a>=0){spans.push([Y,a,X-1]);a=-1}}}
-    zp={spans};zShown=undefined;setMode('zone2');zMsg('Secteur trouvé (en jaune). Touche maintenant <b>l\'intérieur de son encadré d\'altitude</b>.')}
+  if(mode==='zone1'){const z=sectorAt(q[0],q[1]);if(!z){zMsg('<span class="bad">Ce secteur n\'est pas fermé (il déborde sur toute la carte). Essaie plus loin des bords ou des textes.</span>');return}
+    zp={spans:z.spans,box:z.box};zShown=undefined;
+    if(z.box){$('zAlt').style.display=$('zSave').style.display='';zMsg('Secteur et encadré trouvés automatiquement (en jaune). Saisis l\'altitude si tu veux, puis « Enregistrer ». Ou touche un autre encadré pour corriger.');setMode('zone2')}
+    else{setMode('zone2');zMsg('Secteur trouvé (en jaune). Touche maintenant <b>l\'intérieur de son encadré d\'altitude</b>.')}}
   else{const q2=nearFree(W,H,P.thin,x,y)||q,f=fill(W,H,P.thin,q2[0],q2[1],W*H*0.03);if(!f){zMsg('<span class="bad">Encadré non trouvé : touche bien à l\'intérieur du cadre.</span>');return}
     let x0=W,y0=H,x1=0,y1=0;for(let i=0;i<W*H;i++)if(f.m[i]){const X=i%W,Y=(i/W)|0;if(X<x0)x0=X;if(X>x1)x1=X;if(Y<y0)y0=Y;if(Y>y1)y1=Y}
     zp.box=[x0-2,y0-2,x1+3,y1+3];setMode('zone2');$('zAlt').style.display=$('zSave').style.display='';$('zAlt').focus();zMsg('Saisis l\'altitude de l\'encadré (facultatif), puis « Enregistrer ».')}
   draw()}
+/* secteur contenant le pixel (x,y) : remplissage borné par les traits noirs, trous intégrés, encadré d'altitude détecté
+   (le plus grand trou rectangulaire du secteur = intérieur du cadre). null si la zone n'est pas fermée. */
+function comp(W,H,blk,sx,sy){const st=[sy*W+sx];let n=0,a=W,b=H,c=0,d=0;
+  while(st.length){const i=st.pop();if(blk[i])continue;const y=(i/W)|0,r0=y*W,r1=r0+W-1;let l=i,r=i;while(l>r0&&!blk[l-1])l--;while(r<r1&&!blk[r+1])r++;
+    if(l-r0<a)a=l-r0;if(r-r0>c)c=r-r0;if(y<b)b=y;if(y>d)d=y;
+    for(let k=l;k<=r;k++){blk[k]=1;n++;if(y>0&&!blk[k-W])st.push(k-W);if(y<H-1&&!blk[k+W])st.push(k+W)}}
+  return{n,a,b,c,d}}
+function sectorAt(x0,y0){const P=getPix(),{W,H,wall,thin}=P,q=nearFree(W,H,wall,x0,y0);if(!q)return null;
+  const f=fill(W,H,wall,q[0],q[1],W*H*0.6);if(!f)return null;
+  {
+    // trous (textes, encadré) : tout ce qui n'est pas atteint depuis le bord est intégré
+    const out=Uint8Array.from(f.m);for(let X=0;X<W;X++)for(const Y of[0,H-1])if(!out[Y*W+X])comp(W,H,out,X,Y);
+    for(let Y=0;Y<H;Y++)for(const X of[0,W-1])if(!out[Y*W+X])comp(W,H,out,X,Y);
+    for(let i=0;i<W*H;i++)if(f.m[i])out[i]=0;
+    const inz=new Uint8Array(W*H);for(let i=0;i<W*H;i++)inz[i]=out[i]?0:1;const zm=dil(W,H,inz,ZR);
+    const spans=[];for(let Y=0;Y<H;Y++){let a=-1;for(let X=0;X<=W;X++){const v=X<W&&zm[Y*W+X];if(v&&a<0)a=X;if(!v&&a>=0){spans.push([Y,a,X-1]);a=-1}}}
+    // encadré : composantes des trous (hors traits fins), on garde la plus grande de forme rectangulaire
+    let X0=W,X1=0,Y0=H,Y1=0;spans.forEach(s=>{if(s[0]<Y0)Y0=s[0];if(s[0]>Y1)Y1=s[0];if(s[1]<X0)X0=s[1];if(s[2]>X1)X1=s[2]});
+    const hb=new Uint8Array(W*H);for(let i=0;i<W*H;i++)hb[i]=(out[i]||f.m[i]||thin[i])?1:0;
+    let best=null;
+    for(let Y=Y0;Y<=Y1;Y++)for(let X=X0;X<=X1;X++){if(hb[Y*W+X])continue;const g=comp(W,H,hb,X,Y);
+      const w=g.c-g.a+1,hh=g.d-g.b+1,ar=w/hh,fr=g.n/(w*hh);
+      if(w>=18&&hh>=10&&w<W*0.3&&hh<H*0.2&&ar>=1.1&&ar<=7&&fr>=0.55&&(!best||g.n>best.n))best={n:g.n,box:[g.a-2,g.b-2,g.c+3,g.d+3]}}
+    return{spans,box:best?best.box:null}}
+}
 function zMsg(t){$('zHelp').innerHTML=t}
 function zUi(){const z=!!zp;$('zNew').style.display=z?'none':'';$('zCancel').style.display=z?'':'none';if(!z){$('zAlt').style.display=$('zSave').style.display='none';$('zAlt').value=''}
   const zs=cur&&cur.zones||[];$('zList').innerHTML=zs.length?zs.map((z,i)=>`<div class="row">Secteur ${i+1} · <b>${z.alt||'?'}</b> ft <button data-z="${i}" style="min-height:32px">×</button></div>`).join(''):'Aucun secteur sur cette carte.'}
@@ -358,8 +373,18 @@ $('zList').addEventListener('click',e=>{const i=e.target.dataset.z;if(i==null)re
 let zIdx=null;
 function zoneIndex(){if(zIdx&&zIdx.id===cur.id&&zIdx.n===(cur.zones||[]).length)return zIdx.r;
   const r=(cur.zones||[]).map(z=>{const m=new Map();z.spans.forEach(s=>{if(!m.has(s[0]))m.set(s[0],[]);m.get(s[0]).push(s)});return m});zIdx={id:cur.id,n:(cur.zones||[]).length,r};return r}
-function zoneAt(x,y){if(!cur||!cur.zones||!cur.zones.length)return null;const Y=Math.round(y),X=Math.round(x),idx=zoneIndex();
-  for(let i=0;i<cur.zones.length;i++){const row=idx[i].get(Y);if(row&&row.some(s=>X>=s[1]&&X<=s[2]))return cur.zones[i]}return null}
+function zoneAt(x,y){if(!cur)return null;const Y=Math.round(y),X=Math.round(x);
+  if(cur.zones&&cur.zones.length){const idx=zoneIndex();for(let i=0;i<cur.zones.length;i++){const row=idx[i].get(Y);if(row&&row.some(s=>X>=s[1]&&X<=s[2]))return cur.zones[i]}}
+  return autoZoneAt(X,Y)}
+/* détection automatique : le secteur sous l'avion est calculé à la volée sur la capture, puis gardé en mémoire */
+let autoZ=[],autoFail=null;
+function autoZoneAt(X,Y){if(!cur||!img.complete||!img.naturalWidth||X<0||Y<0||X>=cur.w||Y>=cur.h)return null;
+  for(const z of autoZ)if(z.id===cur.id){const row=z.rows.get(Y);if(row&&row.some(s=>X>=s[1]&&X<=s[2]))return z}
+  if(autoFail&&autoFail.id===cur.id&&Math.hypot(autoFail.x-X,autoFail.y-Y)<15)return null;
+  let z=null;try{z=sectorAt(X,Y)}catch(e){}
+  if(!z){autoFail={id:cur.id,x:X,y:Y};return null}
+  z.id=cur.id;z.auto=true;z.alt='';z.rows=new Map();z.spans.forEach(s=>{if(!z.rows.has(s[0]))z.rows.set(s[0],[]);z.rows.get(s[0]).push(s)});
+  autoZ.unshift(z);if(autoZ.length>8)autoZ.pop();return z}
 function aheadXY(){if(!T||!fix||fix.trk==null||!(fix.gs>30))return null;const dNM=fix.gs*VEC[vecI]/60,r=fix.trk*Math.PI/180;
   return T.fwd(fix.lat+dNM*Math.cos(r)/60,fix.lon+dNM*Math.sin(r)/(60*Math.cos(fix.lat*Math.PI/180)))}
 function nextZone(){const a=aheadXY();if(!a)return null;const z=zoneAt(a[0],a[1]);return z&&z!==activeZone()?z:null}
@@ -398,8 +423,8 @@ function hud(){
   $('hVs').textContent=fix.vs!=null?(fix.vs>0?'+':'')+Math.round(fix.vs/50)*50+' ft/min':'—';
   $('hAcc').textContent=Math.round(fix.acc)+' m';
   {const z=activeZone(),e=$('hZone');if(!z){e.textContent='—';e.className=''}else{const ft=fix.alt!=null?fix.alt*3.28084:null,a=+z.alt;
-    e.textContent=z.alt?z.alt+' ft':'secteur';e.className=a&&ft!=null?(ft<a?'bad':'ok'):'warn'}
-    const n=nextZone();if(n)e.textContent=(z?e.textContent:'—')+' → '+(n.alt?n.alt+' ft':'?')+' dans '+VEC[vecI]+'′'}
+    e.textContent=z.alt?z.alt+' ft':(z.box?'encadré détecté':'secteur sans encadré');e.className=a&&ft!=null?(ft<a?'bad':'ok'):'warn'}
+    const n=nextZone();if(n)e.textContent=(z?e.textContent:'—')+' → '+(n.alt?n.alt+' ft':'suivant')+' dans '+vecTxt(VEC[vecI])}
   const age=(Date.now()-fix.t)/1000;
   if(simOn)status('SIMULATION','warn');
   else if(!T)status('Carte non calée : position non affichée','warn');
@@ -425,8 +450,8 @@ function hide(){document.querySelectorAll('.sheet').forEach(s=>s.classList.remov
 function show(id){const s=$(id),was=s.classList.contains('show');hide();if(!was)s.classList.add('show');setMode(id==='sCal'&&!was?'cal':'view')}
 function setMode(m){mode=m;$('bCal').classList.toggle('on',m!=='view');if(m!=='cal')tapPx=null;if(m!=='zone1'&&m!=='zone2'){zp=null;zUi()}draw()}
 $('bCharts').onclick=()=>show('sCharts');
-const vecLbl=()=>$('bVec').textContent='Vecteur '+VEC[vecI]+'′';vecLbl();
-$('bVec').onclick=()=>{vecI=(vecI+1)%VEC.length;try{localStorage.setItem('mrc.vecmin',vecI)}catch(e){}vecLbl();draw()};
+const vecTxt=v=>v<1?Math.round(v*60)+'″':v+'′',vecLbl=()=>$('bVec').textContent='Vecteur '+vecTxt(VEC[vecI]);vecLbl();
+$('bVec').onclick=()=>{vecI=(vecI+1)%VEC.length;try{localStorage.setItem('mrc.vec5',vecI)}catch(e){}vecLbl();draw()};
 /* base de repères : tous les points des calages enregistrés, utilisables hors ligne */
 const WPT={};PRESETS.forEach(p=>p.points.forEach(q=>{const k=String(q.label||'').trim().toUpperCase();if(k&&!/^P\d+$/.test(k)&&!WPT[k])WPT[k]={lat:q.lat,lon:q.lon,src:p.name}}));
 $('wptList').innerHTML=Object.keys(WPT).sort().map(k=>`<option value="${k.replace(/"/g,'')}">`).join('');
