@@ -17,6 +17,11 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
 #ban{position:fixed;top:0;left:0;right:0;z-index:20;background:#b00020;color:#fff;text-align:center;font-weight:700;font-size:13px;padding:calc(env(safe-area-inset-top) + 4px) 8px 4px;letter-spacing:.02em}
 #ban.sim{background:#7a3cff}
+#ban:not(.sim){display:none}#ban.sim{font-size:11px;padding:calc(env(safe-area-inset-top) + 2px) 6px 2px}
+body:not(.sim) #bar{top:env(safe-area-inset-top)}
+body.barOff #bar{display:none}
+#bShow{display:none;position:fixed;right:8px;top:calc(env(safe-area-inset-top) + 6px);z-index:16;min-height:36px;min-width:44px;padding:4px 10px;border-radius:18px;background:rgba(15,20,24,.85);color:#fff;border:1px solid var(--line);font-size:18px}
+body.barOff #bShow{display:block}body.barOff.sim #bShow{top:calc(env(safe-area-inset-top) + 26px)}
 #bar{position:fixed;top:calc(env(safe-area-inset-top) + 26px);left:0;right:0;z-index:15;display:flex;gap:6px;flex-wrap:wrap;padding:6px 8px;background:var(--panel);border-bottom:1px solid var(--line);align-items:center}
 button,select,input{font:inherit;color:var(--ink);background:#22303a;border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 12px}
 button.on{background:var(--acc);color:#001018;border-color:var(--acc);font-weight:700}
@@ -52,7 +57,7 @@ td.n{text-align:right}
 </style>
 </head>
 <body>
-<div id="ban">USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER AVEC CET OUTIL</div><div id="ver" style="text-align:center;font-size:11px;opacity:.7;padding:2px">version 09/12/2026 v6.2 · MRC · 16 cartes</div>
+<div id="ban">USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER AVEC CET OUTIL</div><div id="ver" style="text-align:center;font-size:11px;opacity:.7;padding:2px">version 09/12/2026 v6.3 · MRC · 16 cartes</div>
 <div id="bar">
   <span id="title">Aucune carte</span>
   <button id="bCharts">Cartes</button>
@@ -62,7 +67,9 @@ td.n{text-align:right}
   <button id="bVec">Vecteur 1′</button>
   <button id="bMe">⊙ Centrer</button>
   <button id="bHud">Infos</button>
+  <button id="bHide" aria-label="Masquer le menu">▲</button>
 </div>
+<button id="bShow" aria-label="Afficher le menu">▼</button>
 <div id="view"><div id="stage"><img id="img" alt=""><canvas id="zc" width="1" height="1"></canvas><svg id="ov"></svg></div></div>
 <div id="empty"><div><p style="font-size:18px;color:#e8edf1">Importe une capture de carte</p><p>Bouton « Cartes », puis « Importer une image ». Ensuite « Calage » : touche 3 ou 4 repères dont tu connais les coordonnées (points tournants, croisements de grille) et saisis-les.</p></div></div>
 <div id="edge"></div>
@@ -176,7 +183,7 @@ function build(pts){
 /* ---------- affichage ---------- */
 const view=$('view'),stage=$('stage'),img=$('img'),ov=$('ov');
 function applyTf(){stage.style.transform=`translate(${tx}px,${ty}px) scale(${zoom})`;draw()}
-function TOP(){const t=$('bar').getBoundingClientRect().bottom;document.documentElement.style.setProperty('--top',t+'px');return t}
+function TOP(){const t=Math.max($('bar').getBoundingClientRect().bottom,$('ban').getBoundingClientRect().bottom);document.documentElement.style.setProperty('--top',t+'px');return t}
 function fit(){if(!cur)return;const tp=TOP(),W=innerWidth,H=innerHeight-tp;zoom=Math.min(W/cur.w,H/cur.h);tx=(W-cur.w*zoom)/2;ty=tp+(H-cur.h*zoom)/2;applyTf()}
 function toImg(cx,cy){return[(cx-tx)/zoom,(cy-ty)/zoom]}
 const svg=(t,a)=>`<${t} ${Object.entries(a).map(([k,v])=>`${k}="${v}"`).join(' ')}/>`;
@@ -433,6 +440,10 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function status(t,c){const s=$('st');s.textContent=t;s.className=c||''}
 {const on=localStorage.getItem('mrc.hud')==='1';document.body.classList.toggle('hudOn',on);$('bHud').classList.toggle('on',on)}
 $('bHud').addEventListener('click',()=>{const on=!document.body.classList.contains('hudOn');document.body.classList.toggle('hudOn',on);$('bHud').classList.toggle('on',on);try{localStorage.setItem('mrc.hud',on?'1':'0')}catch(e){}});
+function setBar(off){document.body.classList.toggle('barOff',off);try{localStorage.setItem('mrc.bar',off?'1':'0')}catch(e){}TOP();if(typeof draw==='function')draw()}
+$('bHide').addEventListener('click',()=>{document.querySelectorAll('.sheet').forEach(x=>x.classList.remove('show'));setBar(true)});
+$('bShow').addEventListener('click',()=>setBar(false));
+try{if(localStorage.getItem('mrc.bar')==='1')document.body.classList.add('barOff')}catch(e){}
 function hud(){
   if(!fix){$('hPos').textContent=$('hGs').textContent=$('hTrk').textContent=$('hAlt').textContent=$('hVs').textContent=$('hAcc').textContent=$('hZone').textContent='—';if(watchId==null&&!simOn)status('GPS arrêté');return}
   $('hPos').textContent=fmt(fix.lat,1)+'  '+fmt(fix.lon,0);
@@ -454,7 +465,7 @@ setInterval(()=>{if(fix){hud();draw()}},2000);
 
 /* ---------- simulation ---------- */
 function setSim(la,lo){fix={lat:la,lon:lo,acc:15,alt:(+$('sAlt').value||0)/3.28084,vs:0,gs:+$('sGs').value||0,trk:+$('sTrk').value||0,t:Date.now()};hud();draw()}
-function simMode(on){simOn=on;$('ban').classList.toggle('sim',on);$('ban').textContent=on?'SIMULATION · USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER':'USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER AVEC CET OUTIL';
+function simMode(on){simOn=on;$('ban').classList.toggle('sim',on);document.body.classList.toggle('sim',on);$('ban').textContent=on?'SIMULATION · USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER':'USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER AVEC CET OUTIL';
   $('bSim').classList.toggle('on',on);if(!on){clearInterval(simTimer);simTimer=null;fix=null;lastFixes=[];hud();draw()}else{status('SIMULATION','warn');if(T&&!fix&&cur){const [la,lo]=T.inv(cur.w/2,cur.h/2);setSim(la,lo)}}}
 $('bSim').onclick=()=>{if(!simOn)simMode(true);show('sSim')};
 $('sGo').onclick=()=>{const la=parseCoord($('sLat').value,true),lo=parseCoord($('sLon').value,false);if(!isNaN(la)&&!isNaN(lo)){simMode(true);setSim(la,lo)}};
