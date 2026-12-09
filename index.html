@@ -31,7 +31,7 @@ input{min-height:40px;font-size:16px;-webkit-user-select:text;user-select:text}
 #hud b{font-size:18px}#hud span{color:var(--mute);font-size:12px;align-self:center}
 #st{grid-column:1/3;font-weight:700}
 #edge{position:fixed;z-index:14;pointer-events:none;display:none;background:var(--warn);color:#000;font-weight:700;border-radius:8px;padding:4px 8px;font-size:13px}
-.sheet{position:fixed;right:8px;top:calc(env(safe-area-inset-top) + 86px);z-index:18;width:min(400px,calc(100vw - 16px));max-height:calc(100vh - 110px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:none;-webkit-user-select:text;user-select:text}
+.sheet{position:fixed;right:8px;top:calc(var(--top,86px) + 4px);z-index:18;width:min(400px,calc(100vw - 16px));max-height:calc(100vh - var(--top,86px) - 16px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:none;-webkit-user-select:text;user-select:text}
 .sheet.show{display:block}
 .sheet h3{margin:0 0 8px;font-size:16px}
 .row{display:flex;gap:6px;margin:6px 0;flex-wrap:wrap;align-items:center}
@@ -41,12 +41,17 @@ table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:ta
 td,th{padding:4px;border-bottom:1px solid var(--line);text-align:left}
 td.n{text-align:right}
 .bad{color:var(--bad)}.ok{color:var(--ok)}.warn{color:var(--warn)}
+@keyframes fl{0%,100%{fill-opacity:.9}50%{fill-opacity:.15}}.flash{animation:fl .7s infinite}
+#zc{position:absolute;left:0;top:0;pointer-events:none}
+@media (max-width:640px){button,select{padding:0 9px;font-size:14px}#title{max-width:28vw}
+  #hud{min-width:0;padding:5px 8px;gap:0 8px;font-size:12px}#hud b{font-size:14px}#hud span{font-size:10px}}
+@media (max-width:420px){#hud .x{display:none}}
 #empty{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--mute);z-index:1;pointer-events:none}
 #empty div{max-width:460px}
 </style>
 </head>
 <body>
-<div id="ban">USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER AVEC CET OUTIL</div><div id="ver" style="text-align:center;font-size:11px;opacity:.7;padding:2px">version 09/12/2026 v3 · MRC · 15 cartes</div>
+<div id="ban">USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER AVEC CET OUTIL</div><div id="ver" style="text-align:center;font-size:11px;opacity:.7;padding:2px">version 09/12/2026 v4 · MRC · 15 cartes</div>
 <div id="bar">
   <span id="title">Aucune carte</span>
   <button id="bCharts">Cartes</button>
@@ -56,7 +61,7 @@ td.n{text-align:right}
   <button id="bVec">Vecteur 2′</button>
   <button id="bMe">⊙ Centrer</button>
 </div>
-<div id="view"><div id="stage"><img id="img" alt=""><svg id="ov"></svg></div></div>
+<div id="view"><div id="stage"><img id="img" alt=""><canvas id="zc" width="1" height="1"></canvas><svg id="ov"></svg></div></div>
 <div id="empty"><div><p style="font-size:18px;color:#e8edf1">Importe une capture de carte</p><p>Bouton « Cartes », puis « Importer une image ». Ensuite « Calage » : touche 3 ou 4 repères dont tu connais les coordonnées (points tournants, croisements de grille) et saisis-les.</p></div></div>
 <div id="edge"></div>
 <div id="hud"><div id="st">—</div>
@@ -64,8 +69,9 @@ td.n{text-align:right}
   <span>Vitesse sol</span><b id="hGs">—</b>
   <span>Route vraie</span><b id="hTrk">—</b>
   <span>Alt. GPS</span><b id="hAlt">—</b>
-  <span>Vario</span><b id="hVs">—</b>
-  <span>Précision</span><b id="hAcc">—</b>
+  <span class="x">Vario</span><b class="x" id="hVs">—</b>
+  <span class="x">Précision</span><b class="x" id="hAcc">—</b>
+  <span>Secteur</span><b id="hZone">—</b>
 </div>
 
 <div class="sheet" id="sCharts">
@@ -85,6 +91,10 @@ td.n{text-align:right}
   <div class="row"><button id="cAdd" class="on">Ajouter le point touché</button><span id="cPx" class="mute">aucun point touché</span></div>
   <table><thead><tr><th>Repère</th><th>Lat / Long</th><th class="n">Écart</th><th></th></tr></thead><tbody id="cTab"></tbody></table>
   <p id="cQual" class="mute"></p>
+  <h3 style="margin-top:14px">Secteurs d'altitude</h3>
+  <p class="mute" id="zHelp">Quand l'avion entre dans un secteur délimité en noir, son encadré d'altitude flashe en jaune. « Nouveau secteur », puis touche l'intérieur du secteur (à l'écart du texte), puis l'intérieur de son encadré.</p>
+  <div class="row"><button id="zNew">Nouveau secteur</button><input id="zAlt" type="number" placeholder="Altitude ft" style="max-width:130px;display:none"><button id="zSave" class="on" style="display:none">Enregistrer</button><button id="zCancel" style="display:none">Annuler</button></div>
+  <div id="zList" class="mute"></div>
   <div class="row"><select id="cPre" style="flex:1"><option value="">Appliquer un calage enregistré…</option></select></div>
   <div class="row"><button id="cExp">Copier le calage (JSON)</button><button id="cImp">Coller un calage</button></div>
   <textarea id="cJson" style="display:none;width:100%;height:110px;font:12px monospace;background:#0b1014;color:var(--ink);border:1px solid var(--line);border-radius:8px"></textarea>
@@ -106,7 +116,7 @@ const NM_DEG=60, M_NM=1852;
 let charts=[], cur=null, T=null, mode='view', tapPx=null;
 let fix=null, watchId=null, simOn=false, simTimer=null, lastFixes=[];
 let zoom=1, tx=0, ty=0, follow=false;
-const VEC=[1,2,5,10]; let vecI=1; try{const v=localStorage.getItem('mrc.vec');if(v!==null&&+v>=0&&+v<VEC.length)vecI=+v}catch(e){}
+const VEC=[1,2,5,10]; let vecI=0; try{const v=localStorage.getItem('mrc.vecmin');if(v!==null&&+v>=0&&+v<VEC.length)vecI=+v}catch(e){}
 
 /* ---------- stockage IndexedDB ---------- */
 /* Calages prédéfinis : appliqués si l'image importée a exactement ces dimensions (mêmes captures). */
@@ -164,7 +174,8 @@ function build(pts){
 /* ---------- affichage ---------- */
 const view=$('view'),stage=$('stage'),img=$('img'),ov=$('ov');
 function applyTf(){stage.style.transform=`translate(${tx}px,${ty}px) scale(${zoom})`;draw()}
-function fit(){if(!cur)return;const W=innerWidth,H=innerHeight-86;zoom=Math.min(W/cur.w,H/cur.h);tx=(W-cur.w*zoom)/2;ty=86+(H-cur.h*zoom)/2;applyTf()}
+function TOP(){const t=$('bar').getBoundingClientRect().bottom;document.documentElement.style.setProperty('--top',t+'px');return t}
+function fit(){if(!cur)return;const tp=TOP(),W=innerWidth,H=innerHeight-tp;zoom=Math.min(W/cur.w,H/cur.h);tx=(W-cur.w*zoom)/2;ty=tp+(H-cur.h*zoom)/2;applyTf()}
 function toImg(cx,cy){return[(cx-tx)/zoom,(cy-ty)/zoom]}
 const svg=(t,a)=>`<${t} ${Object.entries(a).map(([k,v])=>`${k}="${v}"`).join(' ')}/>`;
 function draw(){
@@ -178,6 +189,14 @@ function draw(){
       h+=svg('line',{x1:p.px,y1:p.py-22*k,x2:p.px,y2:p.py+22*k,stroke:col,'stroke-width':2*k});});
     if(tapPx)h+=svg('circle',{cx:tapPx[0],cy:tapPx[1],r:10*k,fill:'none',stroke:'#ff00c8','stroke-width':3*k})+svg('circle',{cx:tapPx[0],cy:tapPx[1],r:2*k,fill:'#ff00c8'});
   }
+  {const zs=cur.zones||[],act=activeZone();paintZone(mode.startsWith('zone')&&zp?zp:act);
+    if(mode!=='view')zs.forEach(z=>{const b=z.box;h+=`<rect x="${b[0]}" y="${b[1]}" width="${b[2]-b[0]}" height="${b[3]-b[1]}" fill="none" stroke="#e6b800" stroke-width="${3*k}"/>`});
+    if(zp&&zp.box){const b=zp.box;h+=`<rect x="${b[0]}" y="${b[1]}" width="${b[2]-b[0]}" height="${b[3]-b[1]}" fill="#ffe600" fill-opacity=".6" stroke="#000" stroke-width="${3*k}"/>`}
+    const nxt=nextZone();
+    if(nxt){const b=nxt.box,m=4;h+=`<rect class="flash" style="animation-delay:-.35s" x="${b[0]-m}" y="${b[1]-m}" width="${b[2]-b[0]+2*m}" height="${b[3]-b[1]+2*m}" rx="4" fill="#ffe600" stroke="#ff8c00" stroke-width="${Math.max(4*k,3)}" stroke-dasharray="${10*k} ${6*k}"/>`;
+      if(nxt.alt)h+=`<text x="${(b[0]+b[2])/2}" y="${(b[1]+b[3])/2}" text-anchor="middle" dominant-baseline="central" font-size="${Math.min((b[3]-b[1])*0.7,(b[2]-b[0])/String(nxt.alt).length*1.5)}" font-weight="800" font-style="italic" fill="#000" font-family="-apple-system,system-ui,sans-serif">${nxt.alt}</text>`}
+    if(act){const b=act.box,m=4;h+=`<rect class="flash" x="${b[0]-m}" y="${b[1]-m}" width="${b[2]-b[0]+2*m}" height="${b[3]-b[1]+2*m}" rx="4" fill="#ffe600" stroke="#ff0000" stroke-width="${Math.max(3*k,3)}"/>`;
+      if(act.alt)h+=`<text x="${(b[0]+b[2])/2}" y="${(b[1]+b[3])/2}" text-anchor="middle" dominant-baseline="central" font-size="${Math.min((b[3]-b[1])*0.7,(b[2]-b[0])/String(act.alt).length*1.5)}" font-weight="800" font-style="italic" fill="#000" font-family="-apple-system,system-ui,sans-serif">${act.alt}</text>`}}
   $('edge').style.display='none';
   if(T&&fix){
     const [x,y]=T.fwd(fix.lat,fix.lon), stale=(Date.now()-fix.t)>10000;
@@ -189,7 +208,7 @@ function draw(){
     const hasTrk=fix.trk!=null&&fix.gs>30, vmin=VEC[vecI];
     if(hasTrk){const dNM=fix.gs*vmin/60,r=fix.trk*Math.PI/180,cl=Math.cos(fix.lat*Math.PI/180);
       [x2,y2]=T.fwd(fix.lat+dNM*Math.cos(r)/60,fix.lon+dNM*Math.sin(r)/(60*cl));const L=Math.hypot(x2-x,y2-y)||1;ux=(x2-x)/L;uy=(y2-y)/L}
-    const S=26*k,nx=-uy,ny=ux,tip=[x+ux*S*1.6,y+uy*S*1.6],
+    const S=(innerWidth<640?19:23)*k,nx=-uy,ny=ux,tip=[x+ux*S*1.6,y+uy*S*1.6],
       bl=[x-ux*S*0.8+nx*S*0.75,y-uy*S*0.8+ny*S*0.75],br=[x-ux*S*0.8-nx*S*0.75,y-uy*S*0.8-ny*S*0.75],
       pts=[tip,bl,br].map(q=>q[0].toFixed(2)+','+q[1].toFixed(2)).join(' ');
     const red=simOn?'#a020f0':'#ff0000';
@@ -209,8 +228,8 @@ function draw(){
       h+=`<text x="${bx+6*k}" y="${by+fs*2.15}" font-size="${fs}" font-weight="700" fill="#ffd400" font-family="-apple-system,system-ui,sans-serif">${l2}</text>`}
     // hors écran ?
     const sx=x*zoom+tx, sy=y*zoom+ty, W=innerWidth, H=innerHeight;
-    const out=x<0||y<0||x>cur.w||y>cur.h, off=sx<0||sy<86||sx>W||sy>H;
-    if(out||off){const e=$('edge');const cx=W/2,cy=(H+86)/2;let dx=sx-cx,dy=sy-cy;const s=Math.min((W/2-70)/Math.abs(dx||1e-9),((H-86)/2-40)/Math.abs(dy||1e-9));
+    const out=x<0||y<0||x>cur.w||y>cur.h, off=sx<0||sy<TOP()||sx>W||sy>H;
+    if(out||off){const e=$('edge');const cx=W/2,cy=(H+TOP())/2;let dx=sx-cx,dy=sy-cy;const s=Math.min((W/2-70)/Math.abs(dx||1e-9),((H-TOP())/2-40)/Math.abs(dy||1e-9));
       const ang=Math.atan2(dy,dx)*180/Math.PI; e.style.left=(cx+dx*s-50)+'px'; e.style.top=(cy+dy*s-14)+'px';
       e.textContent=(out?'Hors carte ':'Hors écran ')+'→'; e.style.transform=`rotate(0deg)`; e.style.display='block';
       e.textContent=(out?'Hors carte ':'Hors écran ')+arrow(ang)}
@@ -231,14 +250,15 @@ view.addEventListener('pointerup',up);view.addEventListener('pointercancel',up);
 view.addEventListener('wheel',e=>{e.preventDefault();const f=Math.exp(-e.deltaY/300),ix=(e.clientX-tx)/zoom,iy=(e.clientY-ty)/zoom;zoom=Math.min(Math.max(zoom*f,0.05),12);tx=e.clientX-ix*zoom;ty=e.clientY-iy*zoom;applyTf()},{passive:false});
 function snap(){const v=[...P.values()],n=v.length;if(!n)return{n:0};const x=v.reduce((s,p)=>s+p[0],0)/n,y=v.reduce((s,p)=>s+p[1],0)/n;const d=n>1?Math.hypot(v[0][0]-v[1][0],v[0][1]-v[1][1]):0;return{n,x,y,d,z:zoom,tx,ty}}
 function tap(cx,cy){if(!cur)return;const [x,y]=toImg(cx,cy);if(x<0||y<0||x>cur.w||y>cur.h)return;
+  if(mode==='zone1'||mode==='zone2'){zoneTap(x,y);return}
   if(mode==='cal'){tapPx=[x,y];$('cPx').textContent=`point touché : ${x.toFixed(0)}, ${y.toFixed(0)} px`;draw()}
   else if(simOn&&T){const [la,lo]=T.inv(x,y);setSim(la,lo)}}
 
 /* ---------- cartes ---------- */
-function setChart(c){cur=c;tapPx=null;$('empty').style.display=c?'none':'flex';$('title').textContent=c?c.name:'Aucune carte';
-  if(!c){img.removeAttribute('src');T=null;draw();return}
+function setChart(c){cur=c;tapPx=null;zp=null;zShown=undefined;$('empty').style.display=c?'none':'flex';$('title').textContent=c?c.name:'Aucune carte';
+  if(!c){img.removeAttribute('src');T=null;paintZone(null);draw();return}
   if(img.dataset.id!==c.id){if(img.src.startsWith('blob:'))URL.revokeObjectURL(img.src);img.src=c.src||URL.createObjectURL(c.blob);img.dataset.id=c.id}
-  img.width=c.w;img.height=c.h;T=build(c.pts);renderCal();renderList();fit();try{localStorage.setItem('gpscarte.last',c.id)}catch(e){}}
+  img.width=c.w;img.height=c.h;T=build(c.pts);renderCal();renderList();zUi();fit();try{localStorage.setItem('gpscarte.last',c.id)}catch(e){}}
 function renderList(){$('list').innerHTML=charts.length?charts.map(c=>`<div class="row"><button data-o="${c.id}" class="${cur&&cur.id===c.id?'on':''}" style="flex:1;text-align:left"></button>${c.demo?'':`<button data-d="${c.id}">Suppr.</button>`}</div>`).join(''):'Aucune carte.';
   charts.forEach(c=>{const b=$('list').querySelector(`[data-o="${c.id}"]`);if(b)b.textContent=`${c.name} · ${(c.pts||[]).length} pts`});if(cur)$('name').value=cur.name}
 $('list').addEventListener('click',e=>{const o=e.target.dataset.o,d=e.target.dataset.d;
@@ -289,11 +309,63 @@ $('cAdd').onclick=()=>{if(!cur)return;const la=parseCoord($('cLat').value,true),
   if(isNaN(la)||isNaN(lo)){$('cPx').innerHTML='<span class="bad">coordonnées illisibles</span>';return}
   cur.pts=cur.pts||[];cur.pts.push({px:+tapPx[0].toFixed(1),py:+tapPx[1].toFixed(1),lat:la,lon:lo,label:$('cLab').value.trim()});
   tapPx=null;$('cLab').value=$('cLat').value=$('cLon').value='';$('cPx').textContent='point ajouté';T=build(cur.pts);save();renderCal()};
-$('cExp').onclick=async()=>{if(!cur)return;const j=JSON.stringify({carte:cur.name,w:cur.w,h:cur.h,points:cur.pts},null,1);const t=$('cJson');t.style.display='block';t.value=j;try{await navigator.clipboard.writeText(j);$('cQual').insertAdjacentHTML('beforeend',' <span class="ok">Copié.</span>')}catch(e){t.select()}};
+$('cExp').onclick=async()=>{if(!cur)return;const j=JSON.stringify({carte:cur.name,w:cur.w,h:cur.h,points:cur.pts,zones:cur.zones||[]});const t=$('cJson');t.style.display='block';t.value=j;try{await navigator.clipboard.writeText(j);$('cQual').insertAdjacentHTML('beforeend',' <span class="ok">Copié.</span>')}catch(e){t.select()}};
 $('cImp').onclick=()=>{const t=$('cJson');if(t.style.display!=='block'||!t.value.trim()){t.style.display='block';t.value='';t.placeholder='Colle ici un calage JSON puis touche à nouveau « Coller un calage »';return}
   try{const j=JSON.parse(t.value);if(!Array.isArray(j.points))throw 0;
     const sx=j.w?cur.w/j.w:1,sy=j.h?cur.h/j.h:1;cur.pts=j.points.filter(p=>isFinite(p.px)&&isFinite(p.lat)).map(p=>({px:p.px*sx,py:p.py*sy,lat:+p.lat,lon:+p.lon,label:String(p.label||'')}));
-    T=build(cur.pts);save();renderCal();t.style.display='none'}catch(e){$('cQual').innerHTML='<span class="bad">JSON illisible.</span>'}};
+    if(Array.isArray(j.zones)&&j.w===cur.w&&j.h===cur.h){cur.zones=j.zones;zIdx=null;zShown=undefined}T=build(cur.pts);save();renderCal();zUi();t.style.display='none'}catch(e){$('cQual').innerHTML='<span class="bad">JSON illisible.</span>'}};
+
+/* ---------- secteurs d'altitude ----------
+   Un secteur = zone de la capture fermée par des traits noirs, trouvée par remplissage depuis le point touché
+   (les textes à l'intérieur sont inclus). Stocké en segments par ligne : {spans:[[y,x0,x1],…], box:[x0,y0,x1,y1], alt}. */
+let pix=null, zp=null, zShown=undefined; const ZR=4;
+function dil(W,H,a,R){const t=new Uint8Array(W*H),o=new Uint8Array(W*H);
+  for(let y=0;y<H;y++){const r=y*W;let c=0;for(let x=0;x<Math.min(R,W);x++)c+=a[r+x];for(let x=0;x<W;x++){if(x+R<W)c+=a[r+x+R];if(x-R-1>=0)c-=a[r+x-R-1];t[r+x]=c>0?1:0}}
+  for(let x=0;x<W;x++){let c=0;for(let y=0;y<Math.min(R,H);y++)c+=t[y*W+x];for(let y=0;y<H;y++){if(y+R<H)c+=t[(y+R)*W+x];if(y-R-1>=0)c-=t[(y-R-1)*W+x];o[y*W+x]=c>0?1:0}}
+  return o}
+function getPix(){if(pix&&pix.id===cur.id)return pix;const W=cur.w,H=cur.h,cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const c=cv.getContext('2d',{willReadFrequently:true});c.drawImage(img,0,0,W,H);const d=c.getImageData(0,0,W,H).data,w0=new Uint8Array(W*H);
+  for(let i=0,j=0;i<W*H;i++,j+=4){const r=d[j],g=d[j+1],b=d[j+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b);w0[i]=(mx<120&&mx-mn<70)?1:0}
+  /* traits épaissis de ZR px : referme les coupures laissées par les routes bleues qui croisent les limites */
+  const wall=dil(W,H,w0,ZR),thin=dil(W,H,w0,1);
+  return pix={id:cur.id,W,H,wall,thin}}
+function fill(W,H,blk,sx,sy,limit){const m=new Uint8Array(W*H);if(blk[sy*W+sx])return null;const st=[sy*W+sx];let n=0;
+  while(st.length){const i=st.pop();if(m[i]||blk[i])continue;const y=(i/W)|0;let a=i,b=i;const r0=y*W,r1=r0+W-1;
+    while(a>r0&&!blk[a-1]&&!m[a-1])a--;while(b<r1&&!blk[b+1]&&!m[b+1])b++;
+    for(let k=a;k<=b;k++){m[k]=1;n++;if(y>0&&!m[k-W]&&!blk[k-W])st.push(k-W);if(y<H-1&&!m[k+W]&&!blk[k+W])st.push(k+W)}
+    if(n>limit)return null}
+  return{m,n}}
+function nearFree(W,H,wall,x,y){x=Math.round(x);y=Math.round(y);for(let r=0;r<12;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<W&&Y<H&&!wall[Y*W+X])return[X,Y]}return null}
+function zoneTap(x,y){const P=getPix(),{W,H,wall}=P,q=nearFree(W,H,wall,x,y);if(!q){zMsg('<span class="bad">Touche un peu à côté d\'un trait.</span>');return}
+  if(mode==='zone1'){const f=fill(W,H,wall,q[0],q[1],W*H*0.6);if(!f){zMsg('<span class="bad">Ce secteur n\'est pas fermé (il déborde sur toute la carte). Essaie plus loin des bords ou des textes.</span>');return}
+    // trous (textes, encadré) : tout ce qui n'est pas atteint depuis le bord est intégré
+    const out=new Uint8Array(W*H),blk=f.m;for(let X=0;X<W;X++)for(const Y of[0,H-1])if(!blk[Y*W+X]&&!out[Y*W+X]){const g=fill(W,H,blk,X,Y,1e12);if(g)for(let i=0;i<W*H;i++)if(g.m[i])out[i]=1}
+    for(let Y=0;Y<H;Y++)for(const X of[0,W-1])if(!blk[Y*W+X]&&!out[Y*W+X]){const g=fill(W,H,blk,X,Y,1e12);if(g)for(let i=0;i<W*H;i++)if(g.m[i])out[i]=1}
+    const inz=new Uint8Array(W*H);for(let i=0;i<W*H;i++)inz[i]=out[i]?0:1;const zm=dil(W,H,inz,ZR);
+    const spans=[];for(let Y=0;Y<H;Y++){let a=-1;for(let X=0;X<=W;X++){const v=X<W&&zm[Y*W+X];if(v&&a<0)a=X;if(!v&&a>=0){spans.push([Y,a,X-1]);a=-1}}}
+    zp={spans};zShown=undefined;setMode('zone2');zMsg('Secteur trouvé (en jaune). Touche maintenant <b>l\'intérieur de son encadré d\'altitude</b>.')}
+  else{const q2=nearFree(W,H,P.thin,x,y)||q,f=fill(W,H,P.thin,q2[0],q2[1],W*H*0.03);if(!f){zMsg('<span class="bad">Encadré non trouvé : touche bien à l\'intérieur du cadre.</span>');return}
+    let x0=W,y0=H,x1=0,y1=0;for(let i=0;i<W*H;i++)if(f.m[i]){const X=i%W,Y=(i/W)|0;if(X<x0)x0=X;if(X>x1)x1=X;if(Y<y0)y0=Y;if(Y>y1)y1=Y}
+    zp.box=[x0-2,y0-2,x1+3,y1+3];setMode('zone2');$('zAlt').style.display=$('zSave').style.display='';$('zAlt').focus();zMsg('Saisis l\'altitude de l\'encadré (facultatif), puis « Enregistrer ».')}
+  draw()}
+function zMsg(t){$('zHelp').innerHTML=t}
+function zUi(){const z=!!zp;$('zNew').style.display=z?'none':'';$('zCancel').style.display=z?'':'none';if(!z){$('zAlt').style.display=$('zSave').style.display='none';$('zAlt').value=''}
+  const zs=cur&&cur.zones||[];$('zList').innerHTML=zs.length?zs.map((z,i)=>`<div class="row">Secteur ${i+1} · <b>${z.alt||'?'}</b> ft <button data-z="${i}" style="min-height:32px">×</button></div>`).join(''):'Aucun secteur sur cette carte.'}
+$('zNew').onclick=()=>{if(!cur)return;hide();$('sCal').classList.add('show');zp={};zShown=undefined;setMode('zone1');zUi();zMsg('Touche <b>l\'intérieur du secteur</b>, dans une zone vide (pas sur un texte ni un trait).')};
+$('zCancel').onclick=()=>{zp=null;setMode('cal');zMsg('Secteur annulé.')};
+$('zSave').onclick=()=>{if(!zp||!zp.spans||!zp.box)return;cur.zones=cur.zones||[];cur.zones.push({spans:zp.spans,box:zp.box,alt:$('zAlt').value.trim()});zIdx=null;zp=null;save();setMode('cal');zMsg('Secteur enregistré. Tu peux en ajouter un autre.')};
+$('zList').addEventListener('click',e=>{const i=e.target.dataset.z;if(i==null)return;if(e.target.textContent!=='Confirmer'){e.target.textContent='Confirmer';return}cur.zones.splice(+i,1);zIdx=null;save();zUi();draw()});
+let zIdx=null;
+function zoneIndex(){if(zIdx&&zIdx.id===cur.id&&zIdx.n===(cur.zones||[]).length)return zIdx.r;
+  const r=(cur.zones||[]).map(z=>{const m=new Map();z.spans.forEach(s=>{if(!m.has(s[0]))m.set(s[0],[]);m.get(s[0]).push(s)});return m});zIdx={id:cur.id,n:(cur.zones||[]).length,r};return r}
+function zoneAt(x,y){if(!cur||!cur.zones||!cur.zones.length)return null;const Y=Math.round(y),X=Math.round(x),idx=zoneIndex();
+  for(let i=0;i<cur.zones.length;i++){const row=idx[i].get(Y);if(row&&row.some(s=>X>=s[1]&&X<=s[2]))return cur.zones[i]}return null}
+function aheadXY(){if(!T||!fix||fix.trk==null||!(fix.gs>30))return null;const dNM=fix.gs*VEC[vecI]/60,r=fix.trk*Math.PI/180;
+  return T.fwd(fix.lat+dNM*Math.cos(r)/60,fix.lon+dNM*Math.sin(r)/(60*Math.cos(fix.lat*Math.PI/180)))}
+function nextZone(){const a=aheadXY();if(!a)return null;const z=zoneAt(a[0],a[1]);return z&&z!==activeZone()?z:null}
+function activeZone(){if(!T||!fix||!cur)return null;const [x,y]=T.fwd(fix.lat,fix.lon);return zoneAt(x,y)}
+function paintZone(z){if(z===zShown)return;zShown=z;const c=$('zc');if(!z||!z.spans){c.width=1;c.height=1;return}
+  c.width=cur.w;c.height=cur.h;c.style.width=cur.w+'px';c.style.height=cur.h+'px';const g=c.getContext('2d');g.fillStyle='rgba(255,220,0,.28)';z.spans.forEach(s=>g.fillRect(s[1],s[0],s[2]-s[1]+1,1))}
 
 /* ---------- GPS ---------- */
 function onFix(lat,lon,acc,alt,gs,trk,t){
@@ -318,13 +390,16 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 function status(t,c){const s=$('st');s.textContent=t;s.className=c||''}
 function hud(){
-  if(!fix){$('hPos').textContent=$('hGs').textContent=$('hTrk').textContent=$('hAlt').textContent=$('hVs').textContent=$('hAcc').textContent='—';if(watchId==null&&!simOn)status('GPS arrêté');return}
+  if(!fix){$('hPos').textContent=$('hGs').textContent=$('hTrk').textContent=$('hAlt').textContent=$('hVs').textContent=$('hAcc').textContent=$('hZone').textContent='—';if(watchId==null&&!simOn)status('GPS arrêté');return}
   $('hPos').textContent=fmt(fix.lat,1)+'  '+fmt(fix.lon,0);
   $('hGs').textContent=fix.gs!=null?Math.round(fix.gs)+' kt':'—';
   $('hTrk').textContent=fix.trk!=null&&fix.gs>3?String(Math.round(fix.trk)%360).padStart(3,'0')+'°':'—';
   $('hAlt').textContent=fix.alt!=null?Math.round(fix.alt*3.28084)+' ft':'—';
   $('hVs').textContent=fix.vs!=null?(fix.vs>0?'+':'')+Math.round(fix.vs/50)*50+' ft/min':'—';
   $('hAcc').textContent=Math.round(fix.acc)+' m';
+  {const z=activeZone(),e=$('hZone');if(!z){e.textContent='—';e.className=''}else{const ft=fix.alt!=null?fix.alt*3.28084:null,a=+z.alt;
+    e.textContent=z.alt?z.alt+' ft':'secteur';e.className=a&&ft!=null?(ft<a?'bad':'ok'):'warn'}
+    const n=nextZone();if(n)e.textContent=(z?e.textContent:'—')+' → '+(n.alt?n.alt+' ft':'?')+' dans '+VEC[vecI]+'′'}
   const age=(Date.now()-fix.t)/1000;
   if(simOn)status('SIMULATION','warn');
   else if(!T)status('Carte non calée : position non affichée','warn');
@@ -348,16 +423,16 @@ $('sOff').onclick=()=>{simMode(false);hide()};
 /* ---------- panneaux / modes ---------- */
 function hide(){document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('show'))}
 function show(id){const s=$(id),was=s.classList.contains('show');hide();if(!was)s.classList.add('show');setMode(id==='sCal'&&!was?'cal':'view')}
-function setMode(m){mode=m;$('bCal').classList.toggle('on',m==='cal');if(m!=='cal')tapPx=null;draw()}
+function setMode(m){mode=m;$('bCal').classList.toggle('on',m!=='view');if(m!=='cal')tapPx=null;if(m!=='zone1'&&m!=='zone2'){zp=null;zUi()}draw()}
 $('bCharts').onclick=()=>show('sCharts');
 const vecLbl=()=>$('bVec').textContent='Vecteur '+VEC[vecI]+'′';vecLbl();
-$('bVec').onclick=()=>{vecI=(vecI+1)%VEC.length;try{localStorage.setItem('mrc.vec',vecI)}catch(e){}vecLbl();draw()};
+$('bVec').onclick=()=>{vecI=(vecI+1)%VEC.length;try{localStorage.setItem('mrc.vecmin',vecI)}catch(e){}vecLbl();draw()};
 /* base de repères : tous les points des calages enregistrés, utilisables hors ligne */
 const WPT={};PRESETS.forEach(p=>p.points.forEach(q=>{const k=String(q.label||'').trim().toUpperCase();if(k&&!/^P\d+$/.test(k)&&!WPT[k])WPT[k]={lat:q.lat,lon:q.lon,src:p.name}}));
 $('wptList').innerHTML=Object.keys(WPT).sort().map(k=>`<option value="${k.replace(/"/g,'')}">`).join('');
 $('cLab').addEventListener('input',()=>{const w=WPT[$('cLab').value.trim().toUpperCase()];
   if(w){$('cLat').value=fmt(w.lat,1);$('cLon').value=fmt(w.lon,0);$('cWpt').innerHTML='<span class="ok">Repère connu ('+w.src.replace(/</g,'')+') : coordonnées remplies.</span>'}else $('cWpt').textContent=''});$('bCal').onclick=()=>show('sCal');
-function center(){if(!fix||!T)return;const [x,y]=T.fwd(fix.lat,fix.lon);tx=innerWidth/2-x*zoom;ty=(innerHeight+86)/2-y*zoom;applyTf()}
+function center(){if(!fix||!T)return;const [x,y]=T.fwd(fix.lat,fix.lon);tx=innerWidth/2-x*zoom;ty=(innerHeight+TOP())/2-y*zoom;applyTf()}
 $('bMe').onclick=()=>{if(fix&&T){follow=!follow;$('bMe').classList.toggle('on',follow);if(follow)center()}else fit()};
 addEventListener('resize',()=>cur&&fit());
 
