@@ -1,4 +1,4 @@
-# GPS sur carte
+# MRC (ex « GPS sur carte »)
 
 Outil personnel : affiche la position GPS de l'iPad sur une capture d'écran de carte (AFC, MRC), calée sur des repères lat/long.
 

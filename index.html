@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="GPS carte">
+<meta name="apple-mobile-web-app-title" content="MRC">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon.png">
-<title>GPS sur carte</title>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>MRC</title>
 <style>
 /* Outil personnel : position GPS de l'iPad sur une capture de carte (AFC/MRC). Non certifié. */
 :root{--bg:#0f1418;--panel:#182027;--ink:#e8edf1;--mute:#93a1ad;--line:#2b3741;--acc:#00c2ff;--warn:#ffb020;--bad:#ff4d4d;--ok:#3ddc84}
@@ -45,13 +46,14 @@ td.n{text-align:right}
 </style>
 </head>
 <body>
-<div id="ban">USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER AVEC CET OUTIL</div><div id="ver" style="text-align:center;font-size:11px;opacity:.7;padding:2px">version 08/12/2026 v2 · 15 cartes</div>
+<div id="ban">USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER AVEC CET OUTIL</div><div id="ver" style="text-align:center;font-size:11px;opacity:.7;padding:2px">version 09/12/2026 v3 · MRC · 15 cartes</div>
 <div id="bar">
   <span id="title">Aucune carte</span>
   <button id="bCharts">Cartes</button>
   <button id="bCal">Calage</button>
   <button id="bGps">GPS</button>
   <button id="bSim">Simulation</button>
+  <button id="bVec">Vecteur 2′</button>
   <button id="bMe">⊙ Centrer</button>
 </div>
 <div id="view"><div id="stage"><img id="img" alt=""><svg id="ov"></svg></div></div>
@@ -62,6 +64,7 @@ td.n{text-align:right}
   <span>Vitesse sol</span><b id="hGs">—</b>
   <span>Route vraie</span><b id="hTrk">—</b>
   <span>Alt. GPS</span><b id="hAlt">—</b>
+  <span>Vario</span><b id="hVs">—</b>
   <span>Précision</span><b id="hAcc">—</b>
 </div>
 
@@ -76,7 +79,8 @@ td.n{text-align:right}
 <div class="sheet" id="sCal">
   <h3>Calage</h3>
   <p class="mute" id="calHelp">Zoome sur un repère, puis touche son centre exact. Saisis ensuite ses coordonnées : formats acceptés « N34 36.0 », « N34°36.0' », « 34 36 00 N », « 34.6 ».</p>
-  <div class="row"><input id="cLab" placeholder="Repère (ex. TOLSI)"></div>
+  <div class="row"><input id="cLab" list="wptList" placeholder="Repère (ex. TOLSI) : coordonnées remplies si connu" autocapitalize="characters" autocomplete="off"><datalist id="wptList"></datalist></div>
+  <p class="mute" id="cWpt" style="margin:0"></p>
   <div class="row"><input id="cLat" placeholder="Latitude N34 36.0"><input id="cLon" placeholder="Longitude W007 00.9"></div>
   <div class="row"><button id="cAdd" class="on">Ajouter le point touché</button><span id="cPx" class="mute">aucun point touché</span></div>
   <table><thead><tr><th>Repère</th><th>Lat / Long</th><th class="n">Écart</th><th></th></tr></thead><tbody id="cTab"></tbody></table>
@@ -90,7 +94,7 @@ td.n{text-align:right}
   <h3>Simulation (test au sol)</h3>
   <p class="mute">En simulation, une touche sur la carte place l'avion. La position GPS réelle est ignorée.</p>
   <div class="row"><input id="sLat" placeholder="Lat N34 03.0"><input id="sLon" placeholder="Long W006 45.0"><button id="sGo">Placer</button></div>
-  <div class="row">Route <input id="sTrk" type="number" min="0" max="359" value="212" style="max-width:90px">° vrai · GS <input id="sGs" type="number" min="0" max="500" value="160" style="max-width:90px"> kt</div>
+  <div class="row">Route <input id="sTrk" type="number" min="0" max="359" value="212" style="max-width:90px">° vrai · GS <input id="sGs" type="number" min="0" max="500" value="160" style="max-width:90px"> kt · Alt <input id="sAlt" type="number" min="-1000" max="45000" value="8500" style="max-width:100px"> ft</div>
   <div class="row"><button id="sRun">▶ Faire voler</button><button id="sStop">❚❚ Pause</button><button id="sOff">Quitter la simulation</button></div>
 </div>
 
@@ -102,6 +106,7 @@ const NM_DEG=60, M_NM=1852;
 let charts=[], cur=null, T=null, mode='view', tapPx=null;
 let fix=null, watchId=null, simOn=false, simTimer=null, lastFixes=[];
 let zoom=1, tx=0, ty=0, follow=false;
+const VEC=[1,2,5,10]; let vecI=1; try{const v=localStorage.getItem('mrc.vec');if(v!==null&&+v>=0&&+v<VEC.length)vecI=+v}catch(e){}
 
 /* ---------- stockage IndexedDB ---------- */
 /* Calages prédéfinis : appliqués si l'image importée a exactement ces dimensions (mêmes captures). */
@@ -178,13 +183,30 @@ function draw(){
     const [x,y]=T.fwd(fix.lat,fix.lon), stale=(Date.now()-fix.t)>10000;
     const accPx=Math.max(fix.acc/M_NM*T.pxPerNM,0);
     if(accPx>2)h+=svg('circle',{cx:x,cy:y,r:accPx,fill:'rgba(0,170,255,.18)',stroke:'#0090ff','stroke-width':1.5*k,'stroke-dasharray':`${6*k} ${4*k}`});
-    if(fix.trk!=null&&fix.gs>30){
-      const dNM=fix.gs/60, la2=fix.lat+dNM*Math.cos(fix.trk*Math.PI/180)/60, lo2=fix.lon+dNM*Math.sin(fix.trk*Math.PI/180)/(60*Math.cos(fix.lat*Math.PI/180));
-      const [x2,y2]=T.fwd(la2,lo2);
-      h+=svg('line',{x1:x,y1:y,x2,y2,stroke:'#000','stroke-width':6*k,'stroke-linecap':'round'})+svg('line',{x1:x,y1:y,x2,y2,stroke:'#00d0ff','stroke-width':3*k,'stroke-linecap':'round'});
-    }
-    const col=stale?'#ff4d4d':(simOn?'#a970ff':'#00d0ff');
-    h+=svg('circle',{cx:x,cy:y,r:13*k,fill:'#fff',stroke:'none'})+svg('circle',{cx:x,cy:y,r:10*k,fill:col,stroke:'#000','stroke-width':2.5*k})+svg('circle',{cx:x,cy:y,r:2.5*k,fill:'#000'});
+    /* avion : triangle rouge orienté sur la route, vecteur au bout + étiquette route / alt / GS */
+    let ux=0,uy=-1,x2=null,y2=null;
+    {const [xn,yn]=T.fwd(fix.lat+0.05,fix.lon),L=Math.hypot(xn-x,yn-y)||1;ux=(xn-x)/L;uy=(yn-y)/L}
+    const hasTrk=fix.trk!=null&&fix.gs>30, vmin=VEC[vecI];
+    if(hasTrk){const dNM=fix.gs*vmin/60,r=fix.trk*Math.PI/180,cl=Math.cos(fix.lat*Math.PI/180);
+      [x2,y2]=T.fwd(fix.lat+dNM*Math.cos(r)/60,fix.lon+dNM*Math.sin(r)/(60*cl));const L=Math.hypot(x2-x,y2-y)||1;ux=(x2-x)/L;uy=(y2-y)/L}
+    const S=26*k,nx=-uy,ny=ux,tip=[x+ux*S*1.6,y+uy*S*1.6],
+      bl=[x-ux*S*0.8+nx*S*0.75,y-uy*S*0.8+ny*S*0.75],br=[x-ux*S*0.8-nx*S*0.75,y-uy*S*0.8-ny*S*0.75],
+      pts=[tip,bl,br].map(q=>q[0].toFixed(2)+','+q[1].toFixed(2)).join(' ');
+    const red=simOn?'#a020f0':'#ff0000';
+    if(hasTrk&&Math.hypot(x2-tip[0],y2-tip[1])>2*k){
+      h+=svg('line',{x1:tip[0],y1:tip[1],x2,y2,stroke:'#fff','stroke-width':9*k,'stroke-linecap':'round'})+svg('line',{x1:tip[0],y1:tip[1],x2,y2,stroke:red,'stroke-width':4.5*k,'stroke-linecap':'round'});
+      for(let m=1;m<vmin;m++){const f=m/vmin,qx=x+(x2-x)*f,qy=y+(y2-y)*f;if(Math.hypot(qx-x,qy-y)>S*1.3)h+=svg('circle',{cx:qx,cy:qy,r:4.5*k,fill:'#fff',stroke:red,'stroke-width':2.5*k})}
+      h+=svg('circle',{cx:x2,cy:y2,r:6*k,fill:red,stroke:'#fff','stroke-width':2.5*k})}
+    h+=svg('polygon',{points:pts,fill:'none',stroke:'#000','stroke-width':8*k,'stroke-linejoin':'round'});
+    h+=svg('polygon',{points:pts,fill:stale?'#fff':red,stroke:stale?red:'#fff','stroke-width':3*k,'stroke-linejoin':'round','stroke-dasharray':stale?`${5*k} ${4*k}`:'none'});
+    {const fs=16*k,ex=x,ey=y,
+      l1=hasTrk?'RTE '+String(Math.round(fix.trk)%360).padStart(3,'0')+'°  '+Math.round(fix.gs)+' kt':'RTE ---',
+      l2=fix.alt!=null?'ALT '+Math.round(fix.alt*3.28084).toLocaleString('fr-FR')+' ft'+(fix.vs!=null&&Math.abs(fix.vs)>=200?(fix.vs>0?' ↑':' ↓')+Math.round(Math.abs(fix.vs)/100)*100:''):'ALT ---',
+      w=Math.max(l1.length,l2.length)*fs*0.6+12*k,hh=fs*2.5,
+      ax=ex+(nx-ux*0.5)*34*k,ay=ey+(ny-uy*0.5)*34*k,dx=nx-ux*0.5,dy=ny-uy*0.5,bx=dx>=0.25?ax:dx<=-0.25?ax-w:ax-w/2,by=dy>=0.25?ay:dy<=-0.25?ay-hh:ay-hh/2;
+      h+=`<rect x="${bx}" y="${by}" width="${w}" height="${hh}" rx="${5*k}" fill="rgba(0,0,0,.82)" stroke="${red}" stroke-width="${2*k}"/>`;
+      h+=`<text x="${bx+6*k}" y="${by+fs*1.05}" font-size="${fs}" font-weight="700" fill="#fff" font-family="-apple-system,system-ui,sans-serif">${l1}</text>`;
+      h+=`<text x="${bx+6*k}" y="${by+fs*2.15}" font-size="${fs}" font-weight="700" fill="#ffd400" font-family="-apple-system,system-ui,sans-serif">${l2}</text>`}
     // hors écran ?
     const sx=x*zoom+tx, sy=y*zoom+ty, W=innerWidth, H=innerHeight;
     const out=x<0||y<0||x>cur.w||y>cur.h, off=sx<0||sy<86||sx>W||sy>H;
@@ -275,11 +297,12 @@ $('cImp').onclick=()=>{const t=$('cJson');if(t.style.display!=='block'||!t.value
 
 /* ---------- GPS ---------- */
 function onFix(lat,lon,acc,alt,gs,trk,t){
-  lastFixes.push({lat,lon,t});if(lastFixes.length>6)lastFixes.shift();
+  lastFixes.push({lat,lon,t,alt});if(lastFixes.length>6)lastFixes.shift();
+  let vs=null;{const A=lastFixes.filter(q=>q.alt!=null);if(A.length>=2){const a=A[0],b=A[A.length-1],dm=(b.t-a.t)/60000;if(dm>0.04)vs=(b.alt-a.alt)*3.28084/dm}}
   if((trk==null||isNaN(trk))&&lastFixes.length>=2){const a=lastFixes[0],b=lastFixes[lastFixes.length-1],dt=(b.t-a.t)/3600000;
     const dN=(b.lat-a.lat)*60,dE=(b.lon-a.lon)*60*Math.cos(lat*Math.PI/180),d=Math.hypot(dN,dE);
     if(dt>0&&d>0.02){trk=(Math.atan2(dE,dN)*180/Math.PI+360)%360;if(gs==null)gs=d/dt}}
-  fix={lat,lon,acc,alt,gs,trk:trk==null||isNaN(trk)?null:trk,t};
+  fix={lat,lon,acc,alt,gs,vs,trk:trk==null||isNaN(trk)?null:trk,t};
   if(follow)center();hud();draw()}
 function startGps(){if(!('geolocation' in navigator)){status('Pas de géolocalisation dans ce navigateur','bad');return}
   if(watchId!=null)return; status('Recherche GPS…','warn');
@@ -295,11 +318,12 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 function status(t,c){const s=$('st');s.textContent=t;s.className=c||''}
 function hud(){
-  if(!fix){$('hPos').textContent=$('hGs').textContent=$('hTrk').textContent=$('hAlt').textContent=$('hAcc').textContent='—';if(watchId==null&&!simOn)status('GPS arrêté');return}
+  if(!fix){$('hPos').textContent=$('hGs').textContent=$('hTrk').textContent=$('hAlt').textContent=$('hVs').textContent=$('hAcc').textContent='—';if(watchId==null&&!simOn)status('GPS arrêté');return}
   $('hPos').textContent=fmt(fix.lat,1)+'  '+fmt(fix.lon,0);
   $('hGs').textContent=fix.gs!=null?Math.round(fix.gs)+' kt':'—';
   $('hTrk').textContent=fix.trk!=null&&fix.gs>3?String(Math.round(fix.trk)%360).padStart(3,'0')+'°':'—';
   $('hAlt').textContent=fix.alt!=null?Math.round(fix.alt*3.28084)+' ft':'—';
+  $('hVs').textContent=fix.vs!=null?(fix.vs>0?'+':'')+Math.round(fix.vs/50)*50+' ft/min':'—';
   $('hAcc').textContent=Math.round(fix.acc)+' m';
   const age=(Date.now()-fix.t)/1000;
   if(simOn)status('SIMULATION','warn');
@@ -310,22 +334,29 @@ function hud(){
 setInterval(()=>{if(fix){hud();draw()}},2000);
 
 /* ---------- simulation ---------- */
-function setSim(la,lo){fix={lat:la,lon:lo,acc:15,alt:null,gs:+$('sGs').value||0,trk:+$('sTrk').value||0,t:Date.now()};hud();draw()}
+function setSim(la,lo){fix={lat:la,lon:lo,acc:15,alt:(+$('sAlt').value||0)/3.28084,vs:0,gs:+$('sGs').value||0,trk:+$('sTrk').value||0,t:Date.now()};hud();draw()}
 function simMode(on){simOn=on;$('ban').classList.toggle('sim',on);$('ban').textContent=on?'SIMULATION · USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER':'USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER AVEC CET OUTIL';
   $('bSim').classList.toggle('on',on);if(!on){clearInterval(simTimer);simTimer=null;fix=null;lastFixes=[];hud();draw()}else{status('SIMULATION','warn');if(T&&!fix&&cur){const [la,lo]=T.inv(cur.w/2,cur.h/2);setSim(la,lo)}}}
 $('bSim').onclick=()=>{if(!simOn)simMode(true);show('sSim')};
 $('sGo').onclick=()=>{const la=parseCoord($('sLat').value,true),lo=parseCoord($('sLon').value,false);if(!isNaN(la)&&!isNaN(lo)){simMode(true);setSim(la,lo)}};
 $('sRun').onclick=()=>{simMode(true);clearInterval(simTimer);let t0=Date.now();simTimer=setInterval(()=>{if(!fix)return;const now=Date.now(),dt=(now-t0)/3600000;t0=now;
-  const gs=+$('sGs').value||0,tr=(+$('sTrk').value||0)*Math.PI/180,d=gs*dt;fix={...fix,lat:fix.lat+d*Math.cos(tr)/60,lon:fix.lon+d*Math.sin(tr)/(60*Math.cos(fix.lat*Math.PI/180)),gs,trk:+$('sTrk').value||0,t:now};if(follow)center();hud();draw()},500)};
+  const gs=+$('sGs').value||0,tr=(+$('sTrk').value||0)*Math.PI/180,d=gs*dt;fix={...fix,lat:fix.lat+d*Math.cos(tr)/60,lon:fix.lon+d*Math.sin(tr)/(60*Math.cos(fix.lat*Math.PI/180)),gs,alt:(+$('sAlt').value||0)/3.28084,trk:+$('sTrk').value||0,t:now};if(follow)center();hud();draw()},500)};
 $('sStop').onclick=()=>{clearInterval(simTimer);simTimer=null};
 $('sOff').onclick=()=>{simMode(false);hide()};
-['sTrk','sGs'].forEach(i=>$(i).addEventListener('input',()=>{if(fix&&simOn){fix.trk=+$('sTrk').value||0;fix.gs=+$('sGs').value||0;draw();hud()}}));
+['sTrk','sGs','sAlt'].forEach(i=>$(i).addEventListener('input',()=>{if(fix&&simOn){fix.trk=+$('sTrk').value||0;fix.gs=+$('sGs').value||0;fix.alt=(+$('sAlt').value||0)/3.28084;draw();hud()}}));
 
 /* ---------- panneaux / modes ---------- */
 function hide(){document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('show'))}
 function show(id){const s=$(id),was=s.classList.contains('show');hide();if(!was)s.classList.add('show');setMode(id==='sCal'&&!was?'cal':'view')}
 function setMode(m){mode=m;$('bCal').classList.toggle('on',m==='cal');if(m!=='cal')tapPx=null;draw()}
-$('bCharts').onclick=()=>show('sCharts');$('bCal').onclick=()=>show('sCal');
+$('bCharts').onclick=()=>show('sCharts');
+const vecLbl=()=>$('bVec').textContent='Vecteur '+VEC[vecI]+'′';vecLbl();
+$('bVec').onclick=()=>{vecI=(vecI+1)%VEC.length;try{localStorage.setItem('mrc.vec',vecI)}catch(e){}vecLbl();draw()};
+/* base de repères : tous les points des calages enregistrés, utilisables hors ligne */
+const WPT={};PRESETS.forEach(p=>p.points.forEach(q=>{const k=String(q.label||'').trim().toUpperCase();if(k&&!/^P\d+$/.test(k)&&!WPT[k])WPT[k]={lat:q.lat,lon:q.lon,src:p.name}}));
+$('wptList').innerHTML=Object.keys(WPT).sort().map(k=>`<option value="${k.replace(/"/g,'')}">`).join('');
+$('cLab').addEventListener('input',()=>{const w=WPT[$('cLab').value.trim().toUpperCase()];
+  if(w){$('cLat').value=fmt(w.lat,1);$('cLon').value=fmt(w.lon,0);$('cWpt').innerHTML='<span class="ok">Repère connu ('+w.src.replace(/</g,'')+') : coordonnées remplies.</span>'}else $('cWpt').textContent=''});$('bCal').onclick=()=>show('sCal');
 function center(){if(!fix||!T)return;const [x,y]=T.fwd(fix.lat,fix.lon);tx=innerWidth/2-x*zoom;ty=(innerHeight+86)/2-y*zoom;applyTf()}
 $('bMe').onclick=()=>{if(fix&&T){follow=!follow;$('bMe').classList.toggle('on',follow);if(follow)center()}else fit()};
 addEventListener('resize',()=>cur&&fit());
