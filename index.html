@@ -28,6 +28,7 @@ input{min-height:40px;font-size:16px;-webkit-user-select:text;user-select:text}
 #stage img{display:block;pointer-events:none}
 #ov{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 #hud{position:fixed;left:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:15;background:rgba(15,20,24,.92);border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:grid;grid-template-columns:auto auto;gap:2px 14px;font-variant-numeric:tabular-nums;min-width:230px}
+body:not(.hudOn) #hud{display:none}
 #hud b{font-size:18px}#hud span{color:var(--mute);font-size:12px;align-self:center}
 #st{grid-column:1/3;font-weight:700}
 #edge{position:fixed;z-index:14;pointer-events:none;display:none;background:var(--warn);color:#000;font-weight:700;border-radius:8px;padding:4px 8px;font-size:13px}
@@ -51,7 +52,7 @@ td.n{text-align:right}
 </style>
 </head>
 <body>
-<div id="ban">USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER AVEC CET OUTIL</div><div id="ver" style="text-align:center;font-size:11px;opacity:.7;padding:2px">version 09/12/2026 v6.1 · MRC · 16 cartes</div>
+<div id="ban">USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER AVEC CET OUTIL</div><div id="ver" style="text-align:center;font-size:11px;opacity:.7;padding:2px">version 09/12/2026 v6.2 · MRC · 16 cartes</div>
 <div id="bar">
   <span id="title">Aucune carte</span>
   <button id="bCharts">Cartes</button>
@@ -60,6 +61,7 @@ td.n{text-align:right}
   <button id="bSim">Simulation</button>
   <button id="bVec">Vecteur 1′</button>
   <button id="bMe">⊙ Centrer</button>
+  <button id="bHud">Infos</button>
 </div>
 <div id="view"><div id="stage"><img id="img" alt=""><canvas id="zc" width="1" height="1"></canvas><svg id="ov"></svg></div></div>
 <div id="empty"><div><p style="font-size:18px;color:#e8edf1">Importe une capture de carte</p><p>Bouton « Cartes », puis « Importer une image ». Ensuite « Calage » : touche 3 ou 4 repères dont tu connais les coordonnées (points tournants, croisements de grille) et saisis-les.</p></div></div>
@@ -205,7 +207,7 @@ function draw(){
     {const [xn,yn]=T.fwd(fix.lat+0.05,fix.lon),L=Math.hypot(xn-x,yn-y)||1;ux=(xn-x)/L;uy=(yn-y)/L}
     const hasTrk=fix.trk!=null&&fix.gs>30, vmin=VEC[vecI];
     if(hasTrk){const a=aheadXY();x2=a[0];y2=a[1];const L=Math.hypot(x2-x,y2-y)||1;ux=(x2-x)/L;uy=(y2-y)/L}
-    const Ls=(innerWidth<640?46:58)*k,nx=-uy,ny=ux,P=(f,r)=>[x+ux*f*Ls+nx*r*Ls,y+uy*f*Ls+ny*r*Ls],
+    const Ls=(innerWidth<640?36:44)*k,nx=-uy,ny=ux,P=(f,r)=>[x+ux*f*Ls+nx*r*Ls,y+uy*f*Ls+ny*r*Ls],
       nose=P(.36,0),tail=P(-.64,0),wl=P(0,-.5),wr=P(0,.5),tl=P(-.45,-.2),tr=P(-.45,.2),
       seg=(a,b,c,w)=>svg('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:c,'stroke-width':w,'stroke-linecap':'round'});
     const yel=stale?'#ff5a3c':'#ffe600';
@@ -429,6 +431,8 @@ let wl=null;async function wake(){try{if('wakeLock' in navigator&&!wl){wl=await 
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(watchId!=null||simOn))wake()});
 
 function status(t,c){const s=$('st');s.textContent=t;s.className=c||''}
+{const on=localStorage.getItem('mrc.hud')==='1';document.body.classList.toggle('hudOn',on);$('bHud').classList.toggle('on',on)}
+$('bHud').addEventListener('click',()=>{const on=!document.body.classList.contains('hudOn');document.body.classList.toggle('hudOn',on);$('bHud').classList.toggle('on',on);try{localStorage.setItem('mrc.hud',on?'1':'0')}catch(e){}});
 function hud(){
   if(!fix){$('hPos').textContent=$('hGs').textContent=$('hTrk').textContent=$('hAlt').textContent=$('hVs').textContent=$('hAcc').textContent=$('hZone').textContent='—';if(watchId==null&&!simOn)status('GPS arrêté');return}
   $('hPos').textContent=fmt(fix.lat,1)+'  '+fmt(fix.lon,0);
