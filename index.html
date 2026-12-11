@@ -125,7 +125,7 @@ input[type=range]{flex:1;min-height:30px;padding:0;background:none;border:0}
   <p class="mute">Importe la STAR (capture ou photo), puis « Caler » : touche 3 ou 4 repères dont les coordonnées sont imprimées (VOR, IAF, points de la route). Seuls ses traits noirs sont tracés en rouge sur la MRC.</p>
   <div class="row"><label><input type="file" id="stFile" accept="image/*" style="display:none"><span style="display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:8px;background:var(--acc);color:#001018;font-weight:700">Importer une STAR</span></label></div>
   <div id="stList" class="mute">—</div>
-  <div class="row"><button id="stOn">STAR affichée</button></div>
+  <div class="row"><button id="stOn">STAR affichée</button><button id="stFull">Traits rouges</button></div>
   <div class="row"><span style="width:92px">Opacité</span><input type="range" id="stOp" min="20" max="100" step="5"></div>
   <div class="row"><span style="width:92px">Filtre noir</span><input type="range" id="stThr" min="60" max="150" step="5"></div>
   <p class="mute" style="margin:0">Filtre vers la droite : garde plus de traits (gris foncés). Vers la gauche : seulement le noir franc.</p>
@@ -535,7 +535,7 @@ addEventListener('resize',()=>cur&&fit());
    pixel MRC -> lat/long (calage MRC) -> pixel STAR. On ne garde que les traits noirs de la STAR (route, arcs, attentes,
    textes) : reliefs, secteurs MSA, routes grisées et grille lat/long sont écartés. Rendu en rouge dans un calque au-dessus
    de la MRC, en plus haute définition que la MRC quand la STAR est plus détaillée (net en zoomant). */
-const ST={on:true,op:85,thr:100,grid:true};
+const ST={on:true,op:85,thr:100,grid:true,full:false};
 try{const j=JSON.parse(localStorage.getItem('mrc.star')||'{}');Object.assign(ST,j)}catch(e){}
 const stSave=()=>{try{localStorage.setItem('mrc.star',JSON.stringify(ST))}catch(e){}};
 const sc=$('sc');let stImgs={},stMaskC=null,stKey='',stBusy=0;
@@ -563,9 +563,10 @@ async function starRender(){
   const Ts=build(s.pts);
   if(!T){stKey='';stClear();stMsg('<span class="warn">La MRC n\'est pas calée : impossible de placer la STAR.</span>');return}
   if(!Ts||s.pts.length<3){stKey='';stClear();stMsg('<span class="warn">STAR pas encore calée : « Caler », 3 points minimum.</span>');return}
-  const key=[cur.id,s.id,ST.thr,ST.grid,JSON.stringify(s.pts),JSON.stringify(cur.pts),(s.er||[]).length].join('|');if(key===stKey){sc.style.display='';return}
+  const key=[cur.id,s.id,ST.full,ST.thr,ST.grid,JSON.stringify(s.pts),JSON.stringify(cur.pts),(s.er||[]).length].join('|');if(key===stKey){sc.style.display='';return}
   const im=await stImage(s);if(!im||stCur()!==s)return;
-  const m=stMask(s,im),W=s.w,H=s.h;
+  const m=ST.full?null:stMask(s,im),W=s.w,H=s.h;let RGB=null;
+  if(ST.full){const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d',{willReadFrequently:true});c.drawImage(im,0,0,W,H);RGB=c.getImageData(0,0,W,H).data}
   /* empreinte de la STAR sur la MRC */
   const fw=(x,y)=>{const [la,lo]=Ts.inv(x,y);return T.fwd(la,lo)};let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   for(let i=0;i<=20;i++){const t=i/20;[[t*W,0],[t*W,H],[0,t*H],[W,t*H]].forEach(([a,b])=>{const [x,y]=fw(a,b);x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)})}
@@ -573,7 +574,7 @@ async function starRender(){
   if(x1-x0<2||y1-y0<2){stKey=key;stClear();stMsg('<span class="warn">La STAR tombe en dehors de cette MRC : vérifie les deux calages.</span>');return}
   const ratio=Ts.pxPerNM/T.pxPerNM;let Z=Math.min(2,Math.max(1,ratio));const MAXP=12e6;if((x1-x0)*(y1-y0)*Z*Z>MAXP)Z=Math.max(1,Math.sqrt(MAXP/((x1-x0)*(y1-y0))));
   /* STAR plus détaillée que le calque : réduction par maximum (les traits fins ne disparaissent pas) */
-  const f=Math.max(1,Math.round(ratio/Z));let M=m,Wp=W,Hp=H;
+  const f=ST.full?1:Math.max(1,Math.round(ratio/Z));let M=m,Wp=W,Hp=H;
   if(f>1){Wp=Math.floor(W/f);Hp=Math.floor(H/f);M=new Uint8Array(Wp*Hp);for(let y=0;y<Hp;y++)for(let x=0;x<Wp;x++){let v=0;for(let dy=0;dy<f;dy++){const r=(y*f+dy)*W+x*f;for(let dx=0;dx<f;dx++)if(m[r+dx]>v)v=m[r+dx]}M[y*Wp+x]=v}}
   const OW=Math.round((x1-x0)*Z),OH=Math.round((y1-y0)*Z);
   /* correspondance calque -> STAR, calculée sur une grille de 8 px puis interpolée */
@@ -583,11 +584,12 @@ async function starRender(){
   for(let y=0;y<OH;y++){const j=Math.floor(y/G),v=y/G-j;for(let x=0;x<OW;x++){const i=Math.floor(x/G),u=x/G-i,q=j*gx+i;
     const px=(GX[q]*(1-u)+GX[q+1]*u)*(1-v)+(GX[q+gx]*(1-u)+GX[q+gx+1]*u)*v,py=(GY[q]*(1-u)+GY[q+1]*u)*(1-v)+(GY[q+gx]*(1-u)+GY[q+gx+1]*u)*v;
     if(px<0||py<0||px>=Wp-1||py>=Hp-1)continue;const X=px|0,Y=py|0,a=px-X,b=py-Y,r=Y*Wp+X;
+    if(RGB){const k=(y*OW+x)*4;for(let c=0;c<3;c++)o[k+c]=(RGB[r*4+c]*(1-a)+RGB[(r+1)*4+c]*a)*(1-b)+(RGB[(r+Wp)*4+c]*(1-a)+RGB[(r+Wp+1)*4+c]*a)*b;o[k+3]=255;continue}
     const val=(M[r]*(1-a)+M[r+1]*a)*(1-b)+(M[r+Wp]*(1-a)+M[r+Wp+1]*a)*b;if(val<8)continue;
     A[y*OW+x]=Math.min(255,val*1.4)}}
   /* traits épaissis d'1 px du calque : restent visibles carte entière à l'écran */
-  const Hm=new Uint8Array(OW*OH);for(let y=0;y<OH;y++){const r=y*OW;for(let x=0;x<OW;x++){let v=A[r+x];if(x>0&&A[r+x-1]>v)v=A[r+x-1];if(x<OW-1&&A[r+x+1]>v)v=A[r+x+1];Hm[r+x]=v}}
-  for(let y=0;y<OH;y++)for(let x=0;x<OW;x++){const i=y*OW+x;let v=Hm[i];if(y>0&&Hm[i-OW]>v)v=Hm[i-OW];if(y<OH-1&&Hm[i+OW]>v)v=Hm[i+OW];v=Math.max(A[i],v*.85);if(v<8)continue;const k=i*4;o[k]=225;o[k+1]=0;o[k+2]=30;o[k+3]=v}
+  if(!RGB){  const Hm=new Uint8Array(OW*OH);for(let y=0;y<OH;y++){const r=y*OW;for(let x=0;x<OW;x++){let v=A[r+x];if(x>0&&A[r+x-1]>v)v=A[r+x-1];if(x<OW-1&&A[r+x+1]>v)v=A[r+x+1];Hm[r+x]=v}}
+  for(let y=0;y<OH;y++)for(let x=0;x<OW;x++){const i=y*OW+x;let v=Hm[i];if(y>0&&Hm[i-OW]>v)v=Hm[i-OW];if(y<OH-1&&Hm[i+OW]>v)v=Hm[i+OW];v=Math.max(A[i],v*.85);if(v<8)continue;const k=i*4;o[k]=225;o[k+1]=0;o[k+2]=30;o[k+3]=v}}
   g.putImageData(out,0,0);
   Object.assign(sc.style,{left:x0+'px',top:y0+'px',width:(x1-x0)+'px',height:(y1-y0)+'px',display:''});
   stKey=key;const mx=Math.max(...Ts.res);
@@ -595,7 +597,7 @@ async function starRender(){
 function stRenderList(){const ss=cur&&cur.stars||[];
   $('stList').innerHTML=!cur?'Ouvre d\'abord une MRC.':ss.length?ss.map(s=>`<div class="row"><button data-s="${s.id}" class="${cur.starSel===s.id?'on':''}" style="flex:1;text-align:left"></button><button data-c="${s.id}">Caler</button><button data-d="${s.id}">Suppr.</button></div>`).join(''):'Aucune STAR sur cette MRC.';
   ss.forEach(s=>{const b=$('stList').querySelector(`[data-s="${s.id}"]`);if(b)b.textContent=`${s.name} · ${(s.pts||[]).length} pts`});
-  $('stOn').textContent=ST.on?'STAR affichée':'STAR masquée';$('stOn').classList.toggle('on',ST.on);$('stOp').value=ST.op;$('stThr').value=ST.thr;$('stGrid').checked=ST.grid}
+  $('stOn').textContent=ST.on?'STAR affichée':'STAR masquée';$('stOn').classList.toggle('on',ST.on);$('stFull').textContent=ST.full?'Mode : STAR entière':'Mode : traits rouges';$('stOp').value=ST.op;$('stThr').value=ST.thr;$('stGrid').checked=ST.grid}
 $('bStar').onclick=()=>{show('sStar');stRenderList();starKick()};
 $('stList').addEventListener('click',e=>{const t=e.target,id=t.dataset.s||t.dataset.c||t.dataset.d;if(!id||!cur)return;
   if(t.dataset.s){cur.starSel=cur.starSel===id?null:id;save()}
@@ -605,6 +607,7 @@ $('stList').addEventListener('click',e=>{const t=e.target,id=t.dataset.s||t.data
 $('stFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f||!cur)return;const u=URL.createObjectURL(f),im=new Image();
   im.onload=()=>{URL.revokeObjectURL(u);const s={id:'s'+Date.now(),name:f.name.replace(/\.[^.]+$/,''),blob:f,w:im.naturalWidth,h:im.naturalHeight,pts:[],er:[]};
     cur.stars=cur.stars||[];cur.stars.unshift(s);cur.starSel=s.id;ST.on=true;stSave();save();stRenderList();svOpen(s)};im.src=u});
+$('stFull').onclick=()=>{ST.full=!ST.full;stSave();stRenderList();starKick()};
 $('stOn').onclick=()=>{ST.on=!ST.on;stSave();stRenderList();starKick()};
 $('stOp').oninput=()=>{ST.op=+$('stOp').value;sc.style.opacity=ST.op/100;stSave()};
 $('stThr').onchange=()=>{ST.thr=+$('stThr').value;stSave();starKick();if(sv)svMaskPaint()};
