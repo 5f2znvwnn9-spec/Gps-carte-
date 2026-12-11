@@ -52,16 +52,27 @@ td.n{text-align:right}
 @media (max-width:640px){button,select{padding:0 9px;font-size:14px}#title{max-width:28vw}
   #hud{min-width:0;padding:5px 8px;gap:0 8px;font-size:12px}#hud b{font-size:14px}#hud span{font-size:10px}}
 @media (max-width:420px){#hud .x{display:none}}
+#sc{position:absolute;left:0;top:0;pointer-events:none}
+#sv{position:fixed;inset:0;z-index:25;background:#555;display:none}#sv.show{display:block}
+#svView{position:absolute;inset:0;touch-action:none}
+#svStage{position:absolute;left:0;top:0;transform-origin:0 0}
+#svStage img{display:block;pointer-events:none}
+#svMask,#svOv{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+#sv.filt #svImg{opacity:.3}
+#svPan{position:absolute;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);max-height:44vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;-webkit-user-select:text;user-select:text}
+#svPan.min>*:not(.keep){display:none}
+input[type=range]{flex:1;min-height:30px;padding:0;background:none;border:0}
 #empty{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--mute);z-index:1;pointer-events:none}
 #empty div{max-width:460px}
 </style>
 </head>
 <body>
-<div id="ban">USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER AVEC CET OUTIL</div><div id="ver" style="text-align:center;font-size:11px;opacity:.7;padding:2px">version 09/12/2026 v6.5 · MRC · 16 cartes</div>
+<div id="ban">USAGE PRIVÉ · NON CERTIFIÉ · NE PAS NAVIGUER AVEC CET OUTIL</div><div id="ver" style="text-align:center;font-size:11px;opacity:.7;padding:2px">version 11/12/2026 v7 · MRC + STAR · 16 cartes</div>
 <div id="bar">
   <span id="title">Aucune carte</span>
   <button id="bCharts">Cartes</button>
   <button id="bCal">Calage</button>
+  <button id="bStar">STAR</button>
   <button id="bGps">GPS</button>
   <button id="bSim">Simulation</button>
   <button id="bVec">Vecteur 1′</button>
@@ -70,7 +81,7 @@ td.n{text-align:right}
   <button id="bHide" aria-label="Masquer le menu">▲</button>
 </div>
 <button id="bShow" aria-label="Afficher le menu">▼</button>
-<div id="view"><div id="stage"><img id="img" alt=""><canvas id="zc" width="1" height="1"></canvas><svg id="ov"></svg></div></div>
+<div id="view"><div id="stage"><img id="img" alt=""><canvas id="zc" width="1" height="1"></canvas><canvas id="sc" width="1" height="1"></canvas><svg id="ov"></svg></div></div>
 <div id="empty"><div><p style="font-size:18px;color:#e8edf1">Importe une capture de carte</p><p>Bouton « Cartes », puis « Importer une image ». Ensuite « Calage » : touche 3 ou 4 repères dont tu connais les coordonnées (points tournants, croisements de grille) et saisis-les.</p></div></div>
 <div id="edge"></div>
 <div id="hud"><div id="st">—</div>
@@ -107,6 +118,33 @@ td.n{text-align:right}
   <div class="row"><select id="cPre" style="flex:1"><option value="">Appliquer un calage enregistré…</option></select></div>
   <div class="row"><button id="cExp">Copier le calage (JSON)</button><button id="cImp">Coller un calage</button></div>
   <textarea id="cJson" style="display:none;width:100%;height:110px;font:12px monospace;background:#0b1014;color:var(--ink);border:1px solid var(--line);border-radius:8px"></textarea>
+</div>
+
+<div class="sheet" id="sStar">
+  <h3>STAR superposée sur la MRC</h3>
+  <p class="mute">Importe la STAR (capture ou photo), puis « Caler » : touche 3 ou 4 repères dont les coordonnées sont imprimées (VOR, IAF, points de la route). Seuls ses traits noirs sont tracés en rouge sur la MRC.</p>
+  <div class="row"><label><input type="file" id="stFile" accept="image/*" style="display:none"><span style="display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:8px;background:var(--acc);color:#001018;font-weight:700">Importer une STAR</span></label></div>
+  <div id="stList" class="mute">—</div>
+  <div class="row"><button id="stOn">STAR affichée</button><button id="stFull">Traits rouges</button></div>
+  <div class="row"><span style="width:92px">Opacité</span><input type="range" id="stOp" min="20" max="100" step="5"></div>
+  <div class="row"><span style="width:92px">Filtre noir</span><input type="range" id="stThr" min="60" max="150" step="5"></div>
+  <p class="mute" style="margin:0">Filtre vers la droite : garde plus de traits (gris foncés). Vers la gauche : seulement le noir franc.</p>
+  <div class="row"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="stGrid" style="min-height:0;width:22px;height:22px"> Effacer la grille lat/long de la STAR</label></div>
+  <p id="stMsg" class="mute"></p>
+</div>
+
+<div id="sv"><div id="svView"><div id="svStage"><img id="svImg" alt=""><canvas id="svMask" width="1" height="1"></canvas><svg id="svOv"></svg></div></div>
+  <div id="svPan">
+    <div class="row keep"><b id="svTitle" style="flex:1">STAR</b><button id="svMin">▼</button><button id="svDone" class="on">Terminer</button></div>
+    <p class="mute" id="svHelp" style="margin:2px 0">Zoome sur un repère, touche son centre, puis saisis son nom et ses coordonnées (imprimées sur la STAR). 3 ou 4 points bien écartés.</p>
+    <div class="row"><input id="svName" placeholder="Nom de la STAR (ex. GMAD OLOMA 2A)"></div>
+    <div class="row"><input id="svLab" list="wptList" placeholder="Repère (ex. OLOMA)" autocapitalize="characters" autocomplete="off"><input id="svLat" placeholder="N30 38.5"><input id="svLon" placeholder="W009 04.3"></div>
+    <div class="row"><button id="svAdd" class="on">Ajouter le point touché</button><span id="svPx" class="mute">aucun point touché</span></div>
+    <table><tbody id="svTab"></tbody></table>
+    <p id="svQual" class="mute" style="margin:4px 0"></p>
+    <div class="row"><button id="svFilt">Voir le filtre</button><button id="svErase">Gomme</button><button id="svUndo">Annuler gomme</button></div>
+    <p class="mute" style="margin:0">Gomme : glisse un doigt sur ce qui ne doit pas apparaître (cotes de relief, cadres, légendes). Deux doigts pour déplacer ou zoomer.</p>
+  </div>
 </div>
 
 <div class="sheet" id="sSim">
@@ -299,7 +337,7 @@ function renderCal(){const pts=cur?cur.pts||[]:[];
   else{const mx=Math.max(...T.res),sc=`échelle ${T.pxPerNM.toFixed(1)} px/NM`;
     q.innerHTML=pts.length===2?`<span class="warn">2 points : calage sans contrôle d'erreur. Ajoute un 3e point.</span> ${sc}`:
     `Écart max ${mx.toFixed(2)} NM · ${sc}. `+(mx>0.3?'<span class="bad">Un point est sans doute mal touché ou mal saisi.</span>':'<span class="ok">Calage cohérent.</span>')}
-  draw()}
+  draw();starKick()}
 $('cPre').innerHTML+=PRESETS.map((p,i)=>`<option value="${i}"></option>`).join('');[...$('cPre').options].slice(1).forEach((o,i)=>o.textContent=`${PRESETS[i].name} (${PRESETS[i].w}×${PRESETS[i].h})`);
 $('cPre').onchange=e=>{const p=PRESETS[+e.target.value];e.target.value='';if(!p||!cur)return;const sx=cur.w/p.w,sy=cur.h/p.h;
   cur.pname=p.name;cur.pts=p.points.map(q=>({...q,px:q.px*sx,py:q.py*sy}));if(cur.name===''||/^IMG_|^image/i.test(cur.name))cur.name=p.name;T=build(cur.pts);save();setChart(cur);
@@ -483,12 +521,148 @@ const vecTxt=v=>v<1?Math.round(v*60)+'″':v+'′',vecLbl=()=>$('bVec').textCont
 $('bVec').onclick=()=>{vecI=(vecI+1)%VEC.length;try{localStorage.setItem('mrc.vec5',vecI)}catch(e){}vecLbl();draw()};
 /* base de repères : tous les points des calages enregistrés, utilisables hors ligne */
 const WPT={};PRESETS.forEach(p=>p.points.forEach(q=>{const k=String(q.label||'').trim().toUpperCase();if(k&&!/^P\d+$/.test(k)&&!WPT[k])WPT[k]={lat:q.lat,lon:q.lon,src:p.name}}));
-$('wptList').innerHTML=Object.keys(WPT).sort().map(k=>`<option value="${k.replace(/"/g,'')}">`).join('');
+function wptList(){$('wptList').innerHTML=Object.keys(WPT).sort().map(k=>`<option value="${k.replace(/"/g,'')}">`).join('')}
+function wptAdd(k,lat,lon,src){k=String(k||'').trim().toUpperCase();if(!k||/^P\d+$/.test(k)||WPT[k])return;WPT[k]={lat,lon,src:String(src||'')};wptList()}
+wptList();
 $('cLab').addEventListener('input',()=>{const w=WPT[$('cLab').value.trim().toUpperCase()];
   if(w){$('cLat').value=fmt(w.lat,1);$('cLon').value=fmt(w.lon,0);$('cWpt').innerHTML='<span class="ok">Repère connu ('+w.src.replace(/</g,'')+') : coordonnées remplies.</span>'}else $('cWpt').textContent=''});$('bCal').onclick=()=>show('sCal');
 function center(){if(!fix||!T)return;const [x,y]=T.fwd(fix.lat,fix.lon);tx=innerWidth/2-x*zoom;ty=(innerHeight+TOP())/2-y*zoom;applyTf()}
 $('bMe').onclick=()=>{if(fix&&T){follow=!follow;$('bMe').classList.toggle('on',follow);if(follow)center()}else fit()};
 addEventListener('resize',()=>cur&&fit());
+
+/* ---------- STAR superposée ----------
+   La STAR est calée comme une carte (pixels STAR -> lat/long), puis chaque pixel de la MRC est relié à la STAR :
+   pixel MRC -> lat/long (calage MRC) -> pixel STAR. On ne garde que les traits noirs de la STAR (route, arcs, attentes,
+   textes) : reliefs, secteurs MSA, routes grisées et grille lat/long sont écartés. Rendu en rouge dans un calque au-dessus
+   de la MRC, en plus haute définition que la MRC quand la STAR est plus détaillée (net en zoomant). */
+const ST={on:true,op:85,thr:100,grid:true,full:false};
+try{const j=JSON.parse(localStorage.getItem('mrc.star')||'{}');Object.assign(ST,j)}catch(e){}
+const stSave=()=>{try{localStorage.setItem('mrc.star',JSON.stringify(ST))}catch(e){}};
+const sc=$('sc');let stImgs={},stMaskC=null,stKey='',stBusy=0;
+const stCur=()=>cur&&(cur.stars||[]).find(s=>s.id===cur.starSel)||null;
+function stImage(s){if(stImgs[s.id])return stImgs[s.id];stImgs[s.id]=new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.onerror=()=>r(null);im.src=URL.createObjectURL(s.blob)});return stImgs[s.id]}
+/* masque des traits noirs (0..255) à la résolution de la STAR */
+function stMask(s,im){const Ts=build(s.pts),k=[s.id,ST.thr,ST.grid,ST.grid&&Ts?JSON.stringify(s.pts):''].join('|');
+  if(stMaskC&&stMaskC.k===k&&stMaskC.ne===(s.er||[]).length)return stMaskC.m;
+  const W=s.w,H=s.h,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d',{willReadFrequently:true});c.drawImage(im,0,0,W,H);
+  const d=c.getImageData(0,0,W,H).data,m=new Uint8Array(W*H),thr=ST.thr,b=Math.round(0.015*Math.min(W,H));
+  const gw=Math.max(3,0.0025*Math.max(W,H)),ppd=Ts?Ts.pxPerNM*60:0;
+  for(let y=b;y<H-b;y++)for(let x=b;x<W-b;x++){const i=y*W+x,j=i*4,r=d[j],g=d[j+1],bl=d[j+2],mx=Math.max(r,g,bl),mn=Math.min(r,g,bl);
+    if(mx-mn>=50)continue;const lum=.3*r+.59*g+.11*bl;if(lum>=thr)continue;let a=Math.min(1,(thr-lum)/45);
+    if(ST.grid&&Ts){const [la,lo]=Ts.inv(x+.5,y+.5),dla=Math.abs(la*2-Math.round(la*2))/2*ppd,dlo=Math.abs(lo*2-Math.round(lo*2))/2*ppd*Math.cos(la*Math.PI/180);if(dla<gw||dlo<gw)continue}
+    m[i]=Math.round(a*255)}
+  (s.er||[]).forEach(e=>stErase(m,W,H,e));
+  stMaskC={k,ne:(s.er||[]).length,m};return m}
+function stErase(m,W,H,[cx,cy,r]){for(let y=Math.max(0,Math.floor(cy-r));y<=Math.min(H-1,Math.ceil(cy+r));y++)for(let x=Math.max(0,Math.floor(cx-r));x<=Math.min(W-1,Math.ceil(cx+r));x++)if((x-cx)**2+(y-cy)**2<=r*r)m[y*W+x]=0}
+function stClear(){sc.width=1;sc.height=1;sc.style.display='none'}
+function stMsg(t){$('stMsg').innerHTML=t}
+function starKick(){clearTimeout(stBusy);stBusy=setTimeout(starRender,30)}
+async function starRender(){
+  const s=stCur();sc.style.opacity=ST.op/100;
+  if(!s||!ST.on||!cur){stKey='';stClear();if(s&&!ST.on)stMsg('STAR masquée.');return}
+  const Ts=build(s.pts);
+  if(!T){stKey='';stClear();stMsg('<span class="warn">La MRC n\'est pas calée : impossible de placer la STAR.</span>');return}
+  if(!Ts||s.pts.length<3){stKey='';stClear();stMsg('<span class="warn">STAR pas encore calée : « Caler », 3 points minimum.</span>');return}
+  const key=[cur.id,s.id,ST.full,ST.thr,ST.grid,JSON.stringify(s.pts),JSON.stringify(cur.pts),(s.er||[]).length].join('|');if(key===stKey){sc.style.display='';return}
+  const im=await stImage(s);if(!im||stCur()!==s)return;
+  const m=ST.full?null:stMask(s,im),W=s.w,H=s.h;let RGB=null;
+  if(ST.full){const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d',{willReadFrequently:true});c.drawImage(im,0,0,W,H);RGB=c.getImageData(0,0,W,H).data}
+  /* empreinte de la STAR sur la MRC */
+  const fw=(x,y)=>{const [la,lo]=Ts.inv(x,y);return T.fwd(la,lo)};let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(let i=0;i<=20;i++){const t=i/20;[[t*W,0],[t*W,H],[0,t*H],[W,t*H]].forEach(([a,b])=>{const [x,y]=fw(a,b);x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)})}
+  x0=Math.max(0,Math.floor(x0));y0=Math.max(0,Math.floor(y0));x1=Math.min(cur.w,Math.ceil(x1));y1=Math.min(cur.h,Math.ceil(y1));
+  if(x1-x0<2||y1-y0<2){stKey=key;stClear();stMsg('<span class="warn">La STAR tombe en dehors de cette MRC : vérifie les deux calages.</span>');return}
+  const ratio=Ts.pxPerNM/T.pxPerNM;let Z=Math.min(2,Math.max(1,ratio));const MAXP=12e6;if((x1-x0)*(y1-y0)*Z*Z>MAXP)Z=Math.max(1,Math.sqrt(MAXP/((x1-x0)*(y1-y0))));
+  /* STAR plus détaillée que le calque : réduction par maximum (les traits fins ne disparaissent pas) */
+  const f=ST.full?1:Math.max(1,Math.round(ratio/Z));let M=m,Wp=W,Hp=H;
+  if(f>1){Wp=Math.floor(W/f);Hp=Math.floor(H/f);M=new Uint8Array(Wp*Hp);for(let y=0;y<Hp;y++)for(let x=0;x<Wp;x++){let v=0;for(let dy=0;dy<f;dy++){const r=(y*f+dy)*W+x*f;for(let dx=0;dx<f;dx++)if(m[r+dx]>v)v=m[r+dx]}M[y*Wp+x]=v}}
+  const OW=Math.round((x1-x0)*Z),OH=Math.round((y1-y0)*Z);
+  /* correspondance calque -> STAR, calculée sur une grille de 8 px puis interpolée */
+  const G=8,gx=Math.ceil(OW/G)+1,gy=Math.ceil(OH/G)+1,GX=new Float32Array(gx*gy),GY=new Float32Array(gx*gy);
+  for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){const [la,lo]=T.inv(x0+i*G/Z,y0+j*G/Z),[sx,sy]=Ts.fwd(la,lo);GX[j*gx+i]=sx/f-.5;GY[j*gx+i]=sy/f-.5}
+  sc.width=OW;sc.height=OH;const g=sc.getContext('2d'),out=g.createImageData(OW,OH),o=out.data,A=new Uint8Array(OW*OH);
+  for(let y=0;y<OH;y++){const j=Math.floor(y/G),v=y/G-j;for(let x=0;x<OW;x++){const i=Math.floor(x/G),u=x/G-i,q=j*gx+i;
+    const px=(GX[q]*(1-u)+GX[q+1]*u)*(1-v)+(GX[q+gx]*(1-u)+GX[q+gx+1]*u)*v,py=(GY[q]*(1-u)+GY[q+1]*u)*(1-v)+(GY[q+gx]*(1-u)+GY[q+gx+1]*u)*v;
+    if(px<0||py<0||px>=Wp-1||py>=Hp-1)continue;const X=px|0,Y=py|0,a=px-X,b=py-Y,r=Y*Wp+X;
+    if(RGB){const k=(y*OW+x)*4;for(let c=0;c<3;c++)o[k+c]=(RGB[r*4+c]*(1-a)+RGB[(r+1)*4+c]*a)*(1-b)+(RGB[(r+Wp)*4+c]*(1-a)+RGB[(r+Wp+1)*4+c]*a)*b;o[k+3]=255;continue}
+    const val=(M[r]*(1-a)+M[r+1]*a)*(1-b)+(M[r+Wp]*(1-a)+M[r+Wp+1]*a)*b;if(val<8)continue;
+    A[y*OW+x]=Math.min(255,val*1.4)}}
+  /* traits épaissis d'1 px du calque : restent visibles carte entière à l'écran */
+  if(!RGB){  const Hm=new Uint8Array(OW*OH);for(let y=0;y<OH;y++){const r=y*OW;for(let x=0;x<OW;x++){let v=A[r+x];if(x>0&&A[r+x-1]>v)v=A[r+x-1];if(x<OW-1&&A[r+x+1]>v)v=A[r+x+1];Hm[r+x]=v}}
+  for(let y=0;y<OH;y++)for(let x=0;x<OW;x++){const i=y*OW+x;let v=Hm[i];if(y>0&&Hm[i-OW]>v)v=Hm[i-OW];if(y<OH-1&&Hm[i+OW]>v)v=Hm[i+OW];v=Math.max(A[i],v*.85);if(v<8)continue;const k=i*4;o[k]=225;o[k+1]=0;o[k+2]=30;o[k+3]=v}}
+  g.putImageData(out,0,0);
+  Object.assign(sc.style,{left:x0+'px',top:y0+'px',width:(x1-x0)+'px',height:(y1-y0)+'px',display:''});
+  stKey=key;const mx=Math.max(...Ts.res);
+  stMsg(`<span class="ok">${String(s.name).replace(/</g,'')} affichée.</span> Calage STAR : écart max ${mx.toFixed(2)} NM`+(mx>0.3?' <span class="bad">(un point est sans doute mal touché)</span>':''))}
+function stRenderList(){const ss=cur&&cur.stars||[];
+  $('stList').innerHTML=!cur?'Ouvre d\'abord une MRC.':ss.length?ss.map(s=>`<div class="row"><button data-s="${s.id}" class="${cur.starSel===s.id?'on':''}" style="flex:1;text-align:left"></button><button data-c="${s.id}">Caler</button><button data-d="${s.id}">Suppr.</button></div>`).join(''):'Aucune STAR sur cette MRC.';
+  ss.forEach(s=>{const b=$('stList').querySelector(`[data-s="${s.id}"]`);if(b)b.textContent=`${s.name} · ${(s.pts||[]).length} pts`});
+  $('stOn').textContent=ST.on?'STAR affichée':'STAR masquée';$('stOn').classList.toggle('on',ST.on);$('stFull').textContent=ST.full?'Mode : STAR entière':'Mode : traits rouges';$('stOp').value=ST.op;$('stThr').value=ST.thr;$('stGrid').checked=ST.grid}
+$('bStar').onclick=()=>{show('sStar');stRenderList();starKick()};
+$('stList').addEventListener('click',e=>{const t=e.target,id=t.dataset.s||t.dataset.c||t.dataset.d;if(!id||!cur)return;
+  if(t.dataset.s){cur.starSel=cur.starSel===id?null:id;save()}
+  if(t.dataset.c){cur.starSel=id;save();svOpen(cur.stars.find(s=>s.id===id))}
+  if(t.dataset.d){if(t.textContent!=='Confirmer'){t.textContent='Confirmer';return}cur.stars=cur.stars.filter(s=>s.id!==id);if(cur.starSel===id)cur.starSel=null;save()}
+  stRenderList();starKick()});
+$('stFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f||!cur)return;const u=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{URL.revokeObjectURL(u);const s={id:'s'+Date.now(),name:f.name.replace(/\.[^.]+$/,''),blob:f,w:im.naturalWidth,h:im.naturalHeight,pts:[],er:[]};
+    cur.stars=cur.stars||[];cur.stars.unshift(s);cur.starSel=s.id;ST.on=true;stSave();save();stRenderList();svOpen(s)};im.src=u});
+$('stFull').onclick=()=>{ST.full=!ST.full;stSave();stRenderList();starKick()};
+$('stOn').onclick=()=>{ST.on=!ST.on;stSave();stRenderList();starKick()};
+$('stOp').oninput=()=>{ST.op=+$('stOp').value;sc.style.opacity=ST.op/100;stSave()};
+$('stThr').onchange=()=>{ST.thr=+$('stThr').value;stSave();starKick();if(sv)svMaskPaint()};
+$('stGrid').onchange=()=>{ST.grid=$('stGrid').checked;stSave();starKick()};
+
+/* ---------- calage de la STAR (écran plein) ---------- */
+let sv=null,svZ=1,svX=0,svY=0,svTap=null,svEr=false,svFilt=false;
+const svV=$('svView'),svS=$('svStage'),svI=$('svImg');
+function svTf(){svS.style.transform=`translate(${svX}px,${svY}px) scale(${svZ})`;svDraw()}
+function svFit(){if(!sv)return;const ph=$('svPan').getBoundingClientRect().height,W=innerWidth,H=innerHeight-ph-16;svZ=Math.min(W/sv.w,H/sv.h);svX=(W-sv.w*svZ)/2;svY=(H-sv.h*svZ)/2;svTf()}
+function svOpen(s){sv=s;svTap=null;svEr=false;$('sv').classList.add('show');hide();
+  if(svI.src.startsWith('blob:'))URL.revokeObjectURL(svI.src);svI.src=URL.createObjectURL(s.blob);svI.width=s.w;svI.height=s.h;
+  $('svName').value=s.name;$('svTitle').textContent='Calage STAR';$('svPan').classList.remove('min');$('svMin').textContent='▼';svUi();svFit();svMaskPaint()}
+function svClose(){if(!sv)return;sv.name=$('svName').value.trim()||sv.name;sv=null;$('sv').classList.remove('show');save();stRenderList();show('sStar');starKick()}
+$('svDone').onclick=svClose;
+$('svMin').onclick=()=>{const m=$('svPan').classList.toggle('min');$('svMin').textContent=m?'▲':'▼'};
+function svUi(){const Ts=build(sv.pts);$('svErase').classList.toggle('on',svEr);$('svFilt').classList.toggle('on',svFilt);$('sv').classList.toggle('filt',svFilt);
+  $('svTab').innerHTML=sv.pts.map((p,i)=>{const r=Ts?Ts.res[i]:null,cl=r==null?'':r>0.3?'bad':r>0.15?'warn':'ok';return`<tr><td></td><td>${fmt(p.lat,1)} ${fmt(p.lon,0)}</td><td class="n ${cl}">${r==null||sv.pts.length<3?'—':r.toFixed(2)+' NM'}</td><td><button data-x="${i}" style="min-height:32px">×</button></td></tr>`}).join('');
+  [...$('svTab').rows].forEach((r,i)=>r.cells[0].textContent=sv.pts[i].label||('P'+(i+1)));
+  const n=sv.pts.length;$('svQual').innerHTML=n<3?`${n} point${n>1?'s':''} : il en faut au moins 3.`:!Ts?'<span class="bad">Points alignés ou confondus.</span>':
+    (Math.max(...Ts.res)>0.3?'<span class="bad">Un point est sans doute mal touché ou mal saisi.</span>':'<span class="ok">Calage cohérent.</span>')+(n===3?' Un 4e point permet de vérifier.':'');svDraw()}
+function svDraw(){if(!sv)return;const ov=$('svOv'),k=1/svZ;ov.setAttribute('width',sv.w);ov.setAttribute('height',sv.h);ov.setAttribute('viewBox',`0 0 ${sv.w} ${sv.h}`);let h='';
+  sv.pts.forEach(p=>{h+=svg('circle',{cx:p.px,cy:p.py,r:14*k,fill:'none',stroke:'#00a000','stroke-width':3*k})+svg('line',{x1:p.px-22*k,y1:p.py,x2:p.px+22*k,y2:p.py,stroke:'#00a000','stroke-width':2*k})+svg('line',{x1:p.px,y1:p.py-22*k,x2:p.px,y2:p.py+22*k,stroke:'#00a000','stroke-width':2*k})});
+  if(svTap)h+=svg('circle',{cx:svTap[0],cy:svTap[1],r:10*k,fill:'none',stroke:'#ff00c8','stroke-width':3*k})+svg('circle',{cx:svTap[0],cy:svTap[1],r:2*k,fill:'#ff00c8'});
+  ov.innerHTML=h}
+async function svMaskPaint(){const c=$('svMask');if(!sv||!svFilt){c.width=1;c.height=1;return}const s=sv,im=await stImage(s);if(!im||sv!==s)return;
+  const m=stMask(s,im);c.width=s.w;c.height=s.h;const g=c.getContext('2d'),o=g.createImageData(s.w,s.h),d=o.data;
+  for(let i=0;i<m.length;i++)if(m[i]){d[i*4]=225;d[i*4+2]=30;d[i*4+3]=m[i]}g.putImageData(o,0,0)}
+$('svFilt').onclick=()=>{svFilt=!svFilt;svUi();svMaskPaint()};
+$('svErase').onclick=()=>{svEr=!svEr;if(svEr&&!svFilt){svFilt=true;svMaskPaint()}svUi()};
+$('svUndo').onclick=()=>{if(!sv||!sv.er||!sv.er.length)return;const t=sv.er[sv.er.length-1][3];sv.er=sv.er.filter(e=>e[3]!==t);stMaskC=null;save();svMaskPaint()};
+$('svTab').addEventListener('click',e=>{const i=e.target.dataset.x;if(i==null)return;sv.pts.splice(+i,1);stMaskC=null;save();svUi()});
+$('svLab').addEventListener('input',()=>{const w=WPT[$('svLab').value.trim().toUpperCase()];if(w){$('svLat').value=fmt(w.lat,1);$('svLon').value=fmt(w.lon,0)}});
+$('svAdd').onclick=()=>{if(!sv)return;const la=parseCoord($('svLat').value,true),lo=parseCoord($('svLon').value,false);
+  if(!svTap){$('svPx').innerHTML='<span class="bad">touche d\'abord le repère sur la STAR</span>';return}
+  if(isNaN(la)||isNaN(lo)){$('svPx').innerHTML='<span class="bad">coordonnées illisibles</span>';return}
+  const lab=$('svLab').value.trim().toUpperCase();sv.pts.push({px:+svTap[0].toFixed(1),py:+svTap[1].toFixed(1),lat:la,lon:lo,label:lab});
+  if(lab)wptAdd(lab,la,lo,sv.name);svTap=null;$('svLab').value=$('svLat').value=$('svLon').value='';$('svPx').textContent='point ajouté';save();svUi()};
+/* gestes : 1 doigt = déplacer (ou gommer), 2 doigts = zoom ; toucher = point de calage */
+{const Pp=new Map();let s0=null,mv=false,stroke=0;
+  const sn=()=>{const v=[...Pp.values()],n=v.length;if(!n)return{n:0};const x=v.reduce((a,p)=>a+p[0],0)/n,y=v.reduce((a,p)=>a+p[1],0)/n;return{n,x,y,d:n>1?Math.hypot(v[0][0]-v[1][0],v[0][1]-v[1][1]):0,z:svZ,tx:svX,ty:svY}};
+  const er=(cx,cy)=>{const x=(cx-svX)/svZ,y=(cy-svY)/svZ,r=Math.max(4,18/svZ),e=[+x.toFixed(1),+y.toFixed(1),+r.toFixed(1),stroke];sv.er=sv.er||[];sv.er.push(e);
+    if(stMaskC&&stMaskC.k.startsWith(sv.id+'|')){stErase(stMaskC.m,sv.w,sv.h,e);stMaskC.ne=sv.er.length}
+    const c=$('svMask').getContext('2d');c.save();c.globalCompositeOperation='destination-out';c.beginPath();c.arc(e[0],e[1],e[2],0,7);c.fill();c.restore()};
+  svV.addEventListener('pointerdown',e=>{svV.setPointerCapture(e.pointerId);Pp.set(e.pointerId,[e.clientX,e.clientY]);mv=false;s0=sn();if(svEr&&Pp.size===1){stroke=Date.now()}});
+  svV.addEventListener('pointermove',e=>{if(!Pp.has(e.pointerId)||!sv)return;Pp.set(e.pointerId,[e.clientX,e.clientY]);const s=sn();if(!s0||s.n!==s0.n){s0=s;return}
+    if(Math.hypot(s.x-s0.x,s.y-s0.y)>6||Math.abs(s.d-s0.d)>6)mv=true;if(!mv)return;
+    if(svEr&&s.n===1){er(e.clientX,e.clientY);return}
+    if(s.n>=2&&s0.d>0){const nz=Math.min(Math.max(s0.z*s.d/s0.d,0.05),12),ix=(s0.x-s0.tx)/s0.z,iy=(s0.y-s0.ty)/s0.z;svZ=nz;svX=s.x-ix*nz;svY=s.y-iy*nz}else{svX=s0.tx+s.x-s0.x;svY=s0.ty+s.y-s0.y}svTf()});
+  const up=e=>{const was=Pp.has(e.pointerId);Pp.delete(e.pointerId);if(svEr&&mv&&Pp.size===0)save();
+    if(was&&!mv&&Pp.size===0&&e.type==='pointerup'&&sv&&!svEr){const x=(e.clientX-svX)/svZ,y=(e.clientY-svY)/svZ;if(x>=0&&y>=0&&x<=sv.w&&y<=sv.h){svTap=[x,y];$('svPx').textContent=`point touché : ${x.toFixed(0)}, ${y.toFixed(0)} px`;svDraw()}}
+    s0=Pp.size?sn():null};
+  svV.addEventListener('pointerup',up);svV.addEventListener('pointercancel',up);
+  svV.addEventListener('wheel',e=>{e.preventDefault();const f=Math.exp(-e.deltaY/300),ix=(e.clientX-svX)/svZ,iy=(e.clientY-svY)/svZ;svZ=Math.min(Math.max(svZ*f,0.05),12);svX=e.clientX-ix*svZ;svY=e.clientY-iy*svZ;svTf()},{passive:false})}
+addEventListener('resize',()=>sv&&svFit());
 
 /* ---------- démarrage ---------- */
 (async()=>{
@@ -496,6 +670,7 @@ addEventListener('resize',()=>cur&&fit());
   let demo=null;try{demo=JSON.parse($('demo').textContent)}catch(e){}
   (Array.isArray(demo)?demo:[]).forEach((m,i)=>{if(m&&m.src)charts.push({id:'demo'+i,demo:true,name:m.name,src:m.src,w:m.w,h:m.h,pts:m.points,created:-i})});
   let last=null;try{last=localStorage.getItem('gpscarte.last')}catch(e){}
+  charts.forEach(c=>{(c.pts||[]).forEach(p=>wptAdd(p.label,p.lat,p.lon,c.name));(c.stars||[]).forEach(s=>(s.pts||[]).forEach(p=>wptAdd(p.label,p.lat,p.lon,s.name)))});
   setChart(charts.find(c=>c.id===last)||charts[0]||null); hud();
   if('serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
     let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl){rl=true;location.reload()}})}catch(e){}}
